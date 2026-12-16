@@ -157,12 +157,24 @@
           <path d="M8 17v-3" />
         </SvgIcon>
       );
+      const Bell = (p) => (
+        <SvgIcon {...p}>
+          <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+          <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+        </SvgIcon>
+      );
       const BellRing = (p) => (
         <SvgIcon {...p}>
           <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
           <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
           <path d="M4 2C2.8 3.7 2 5.7 2 8" />
           <path d="M22 8c0-2.3-.8-4.3-2-6" />
+        </SvgIcon>
+      );
+      const CornerDownRight = (p) => (
+        <SvgIcon {...p}>
+          <polyline points="15 10 20 15 15 20" />
+          <path d="M4 4v7a4 4 0 0 0 4 4h12" />
         </SvgIcon>
       );
       const Briefcase = (p) => (
@@ -225,6 +237,16 @@
       const ChevronDown = (p) => (
         <SvgIcon {...p}>
           <path d="m6 9 6 6 6-6" />
+        </SvgIcon>
+      );
+      const ChevronLeft = (p) => (
+        <SvgIcon {...p}>
+          <path d="m15 18-6-6 6-6" />
+        </SvgIcon>
+      );
+      const ChevronRight = (p) => (
+        <SvgIcon {...p}>
+          <path d="m9 18 6-6-6-6" />
         </SvgIcon>
       );
       const ChevronUp = (p) => (
@@ -612,22 +634,249 @@
         },
       };
 
+      const SERVER_CATEGORY_ALIASES = {
+        "Munka / Tanulás": "Munka",
+        "Pénzügyek / Ügyintézés": "Ügyintézés",
+        "Személyes / Szabadidő": "Magánélet / Ötlet",
+      };
+
+      function normalizeLifeCategory(category) {
+        if (typeof category !== "string") return undefined;
+        const trimmed = category.trim();
+        if (!trimmed) return undefined;
+        if (CATEGORY_META[trimmed]) return trimmed;
+        if (SERVER_CATEGORY_ALIASES[trimmed]) return SERVER_CATEGORY_ALIASES[trimmed];
+        const lower = trimmed.toLowerCase();
+        const directMatch = LIFE_CATEGORIES.find((cat) => cat.toLowerCase() === lower);
+        if (directMatch) return directMatch;
+        for (const [alias, target] of Object.entries(SERVER_CATEGORY_ALIASES)) {
+          if (alias.toLowerCase() === lower) return target;
+        }
+        return undefined;
+      }
+
+      const TIMELINE_START_HOUR = 6;
+      const TIMELINE_END_HOUR = 23;
+      const TIMELINE_HOUR_COUNT = TIMELINE_END_HOUR - TIMELINE_START_HOUR + 1;
+      const TIMELINE_HOUR_HEIGHT = 80;
+      const DEFAULT_REMINDER_OFFSETS = [60, 15];
+
+      const BLOCK_COLOR_OPTIONS = [
+        {
+          id: "fixed",
+          label: "Piros / Narancs",
+          description: "Fix időpontok (orvos, találkozó)",
+          defaultCategory: "Ügyintézés",
+          swatchClass: "bg-[#E88A73] dark:bg-[#D97A64]",
+          blockClass:
+            "bg-[#FADBD2]/92 border-[#E28A74] text-[#5C1F14] dark:bg-[#4B231E]/92 dark:border-[#C96B59] dark:text-[#FFD8CE]",
+          doneClass:
+            "bg-[#FADBD2]/45 border-[#E28A74]/50 text-[#5C1F14]/60 dark:bg-[#4B231E]/45 dark:border-[#C96B59]/45 dark:text-[#FFD8CE]/55",
+          badgeClass:
+            "bg-[#E28A74]/22 text-[#7A2B1D] dark:bg-[#C96B59]/30 dark:text-[#FFD8CE]",
+        },
+        {
+          id: "focus",
+          label: "Zöld",
+          description: "Munka, fókusz, tanulás",
+          defaultCategory: "Munka",
+          swatchClass: "bg-[#5EA888] dark:bg-[#6BC49E]",
+          blockClass:
+            "bg-[#D7EDE2]/92 border-[#6FB596] text-[#143D2B] dark:bg-[#19382C]/92 dark:border-[#539E7E] dark:text-[#CBEFE0]",
+          doneClass:
+            "bg-[#D7EDE2]/45 border-[#6FB596]/50 text-[#143D2B]/60 dark:bg-[#19382C]/45 dark:border-[#539E7E]/45 dark:text-[#CBEFE0]/55",
+          badgeClass:
+            "bg-[#6FB596]/22 text-[#184E37] dark:bg-[#539E7E]/30 dark:text-[#CBEFE0]",
+        },
+        {
+          id: "life",
+          label: "Sárga / Lila",
+          description: "Háztartás, pihenés, mozgás",
+          defaultCategory: "Háztartás",
+          swatchClass: "bg-[#B794DE] dark:bg-[#A684CE]",
+          blockClass:
+            "bg-[#F1E8FC]/92 border-[#B89AD9] text-[#351F56] dark:bg-[#2F2343]/92 dark:border-[#8D6EC0] dark:text-[#EADFFF]",
+          doneClass:
+            "bg-[#F1E8FC]/45 border-[#B89AD9]/50 text-[#351F56]/60 dark:bg-[#2F2343]/45 dark:border-[#8D6EC0]/45 dark:text-[#EADFFF]/55",
+          badgeClass:
+            "bg-[#B89AD9]/22 text-[#452870] dark:bg-[#8D6EC0]/30 dark:text-[#EADFFF]",
+        },
+        {
+          id: "prep",
+          label: "Szürke",
+          description: "Utazás és készülődés",
+          defaultCategory: "Ügyintézés",
+          swatchClass: "bg-[#9AA39E] dark:bg-[#7A8490]",
+          blockClass:
+            "bg-[#E6E9E7]/92 border-[#9FA8A3] text-[#2B332F] dark:bg-[#252B33]/92 dark:border-[#697380] dark:text-[#D5DCE4]",
+          doneClass:
+            "bg-[#E6E9E7]/45 border-[#9FA8A3]/50 text-[#2B332F]/60 dark:bg-[#252B33]/45 dark:border-[#697380]/45 dark:text-[#D5DCE4]/55",
+          badgeClass:
+            "bg-[#9FA8A3]/25 text-[#3A433E] dark:bg-[#697380]/30 dark:text-[#D5DCE4]",
+        },
+      ];
+
+      const BLOCK_COLOR_META = Object.fromEntries(BLOCK_COLOR_OPTIONS.map((opt) => [opt.id, opt]));
+      const VALID_BLOCK_COLORS = new Set(BLOCK_COLOR_OPTIONS.map((opt) => opt.id));
+
+      function inferBlockColor(taskOrTitle, category) {
+        if (taskOrTitle && typeof taskOrTitle === "object") {
+          if (taskOrTitle.blockColor && VALID_BLOCK_COLORS.has(taskOrTitle.blockColor)) {
+            return taskOrTitle.blockColor;
+          }
+          if (taskOrTitle.isPrepBuffer) return "prep";
+          return inferBlockColor(taskOrTitle.title || "", taskOrTitle.category);
+        }
+        const lower = String(taskOrTitle || "").toLowerCase();
+        if (/\b(utaz|készülőd|indulás|puffer|párhuzam)\b|utazás|készülődés/.test(lower)) return "prep";
+        if (/(orvos|fogorvos|vizsgálat|találkozó|megbeszélés|konzultáció|időpont|fix)/.test(lower)) return "fixed";
+        const cat = normalizeLifeCategory(category);
+        if (cat === "Munka") return "focus";
+        if (cat === "Háztartás" || cat === "Egészség / Mozgás" || cat === "Magánélet / Ötlet") return "life";
+        if (/(tanul|fókusz|munka|projekt|e-mail|email|adó|számla)/.test(lower)) return "focus";
+        if (/(edzés|futás|séta|pihen|takarít|mosás|főz|bevásár)/.test(lower)) return "life";
+        return "focus";
+      }
+
+      function parseTimeToMinutes(hhmm) {
+        if (typeof hhmm !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(hhmm)) return null;
+        const [hh, mm] = hhmm.split(":").map(Number);
+        return hh * 60 + mm;
+      }
+
+      function formatMinutesToHHMM(totalMinutes) {
+        const clamped = Math.max(0, Math.min(23 * 60 + 59, Math.round(totalMinutes)));
+        const hh = Math.floor(clamped / 60);
+        const mm = clamped % 60;
+        return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+      }
+
+      function formatTimeRangeHu(dueTime, durationMinutes = 30) {
+        const startMins = parseTimeToMinutes(dueTime);
+        if (startMins === null) return "";
+        const endMins = Math.min(24 * 60 - 1, startMins + Math.max(15, durationMinutes));
+        return `${formatMinutesToHHMM(startMins)}–${formatMinutesToHHMM(endMins)}`;
+      }
+
+      function buildPrepBufferForFixedTask(mainTask, createIdFn) {
+        const startMins = parseTimeToMinutes(mainTask?.dueTime);
+        if (startMins === null || startMins <= TIMELINE_START_HOUR * 60) return null;
+        const prepStartMins = Math.max(TIMELINE_START_HOUR * 60, startMins - 30);
+        const prepDuration = Math.max(15, startMins - prepStartMins);
+        return {
+          id: createIdFn(),
+          title: "Utazás / Készülődés",
+          done: false,
+          createdAt: Date.now() - 1,
+          steps: [],
+          expanded: false,
+          category: "Ügyintézés",
+          blockColor: "prep",
+          durationMinutes: prepDuration,
+          isPrepBuffer: true,
+          linkedParentTaskId: mainTask.id,
+          reminderNote: mainTask.title,
+          startDate: mainTask.startDate,
+          dueTime: formatMinutesToHHMM(prepStartMins),
+          recurrence: "none",
+          reminderOffsets: [...DEFAULT_REMINDER_OFFSETS],
+        };
+      }
+
+      function packTimelineDayEvents(events) {
+        const items = events
+          .map((task) => {
+            const rawStart = parseTimeToMinutes(task.dueTime);
+            if (rawStart === null) return null;
+            const duration = Math.max(15, Math.round(task.durationMinutes || 30));
+            const minStart = TIMELINE_START_HOUR * 60;
+            const maxEnd = (TIMELINE_END_HOUR + 1) * 60;
+            const start = Math.max(minStart, Math.min(maxEnd - 15, rawStart));
+            const end = Math.min(maxEnd, Math.max(start + 15, rawStart + duration));
+            return { task, start, end, duration };
+          })
+          .filter(Boolean)
+          .sort((a, b) => (a.start !== b.start ? a.start - b.start : b.end - a.end));
+
+        const positioned = [];
+        let cluster = [];
+        let clusterEnd = -1;
+
+        const flushCluster = () => {
+          if (cluster.length === 0) return;
+          const colEndTimes = [];
+          const assigned = cluster.map((item) => {
+            let colIndex = colEndTimes.findIndex((endT) => endT <= item.start);
+            if (colIndex === -1) {
+              colIndex = colEndTimes.length;
+              colEndTimes.push(item.end);
+            } else {
+              colEndTimes[colIndex] = item.end;
+            }
+            return { ...item, colIndex };
+          });
+          const colCount = Math.max(1, colEndTimes.length);
+          for (const item of assigned) {
+            positioned.push({ ...item, colCount });
+          }
+          cluster = [];
+          clusterEnd = -1;
+        };
+
+        for (const item of items) {
+          if (cluster.length === 0 || item.start < clusterEnd) {
+            cluster.push(item);
+            clusterEnd = Math.max(clusterEnd, item.end);
+          } else {
+            flushCluster();
+            cluster.push(item);
+            clusterEnd = item.end;
+          }
+        }
+        flushCluster();
+        return positioned;
+      }
+
+      function pickCurrentFocusTask(tasks, todayKey, nowMs) {
+        const nowDate = new Date(nowMs);
+        const nowMins = nowDate.getHours() * 60 + nowDate.getMinutes();
+        const openToday = tasks.filter((t) => !t.done && doesTaskOccurOnDate(t, todayKey, todayKey));
+        const timed = openToday
+          .map((t) => {
+            const start = parseTimeToMinutes(t.dueTime);
+            const dur = Math.max(15, Math.round(t.durationMinutes || 30));
+            return start !== null ? { task: t, start, end: start + dur } : null;
+          })
+          .filter(Boolean)
+          .sort((a, b) => a.start - b.start);
+
+        const activeNow = timed.find((item) => nowMins >= item.start && nowMins < item.end);
+        if (activeNow) return activeNow.task;
+        const nextUp = timed.find((item) => item.start >= nowMins);
+        if (nextUp) return nextUp.task;
+        if (timed.length > 0) return timed[0].task;
+        if (openToday.length > 0) return openToday[0];
+        const anyOpen = tasks.find((t) => !t.done && isTaskDueTodayOrOverdue(t, todayKey)) || tasks.find((t) => !t.done);
+        return anyOpen ?? null;
+      }
+
       function CategoryTag({ category, isCategorizing }) {
         if (isCategorizing) {
           return (
-            <span className="inline-flex items-center gap-1 text-xs font-medium text-[#5A6660] dark:text-[#9AA6B5]">
+            <span className="inline-flex items-center gap-1 rounded-lg border border-black/10 bg-[#F4F5F2] px-2 py-0.5 text-[11px] font-semibold text-[#5A6660] dark:border-white/10 dark:bg-[#11151B] dark:text-[#9AA6B5]">
               <Loader2 className="h-3 w-3 shrink-0" />
               <span>Besorolás...</span>
             </span>
           );
         }
-        if (!category || !CATEGORY_META[category]) return null;
-        const meta = CATEGORY_META[category];
+        const normalized = normalizeLifeCategory(category);
+        if (!normalized || !CATEGORY_META[normalized]) return null;
+        const meta = CATEGORY_META[normalized];
         const CatIcon = meta.icon;
         return (
-          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5A6660] dark:text-[#9AA6B5]">
-            <CatIcon className={`h-3.5 w-3.5 shrink-0 ${meta.iconClass}`} />
-            <span>{category}</span>
+          <span className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-0.5 text-[11px] font-semibold leading-tight ${meta.pillClass}`}>
+            <CatIcon className="h-3 w-3 shrink-0" />
+            <span>{normalized}</span>
           </span>
         );
       }
@@ -663,6 +912,16 @@
         4: "Cs",
         5: "P",
         6: "Szo",
+      };
+
+      const WEEKDAY_FULL_NAMES = {
+        0: "Vasárnap",
+        1: "Hétfő",
+        2: "Kedd",
+        3: "Szerda",
+        4: "Csütörtök",
+        5: "Péntek",
+        6: "Szombat",
       };
 
       const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
@@ -703,6 +962,15 @@
         return parseDateKey(dateKey).getDay();
       }
 
+      function getCurrentWeekBounds(todayKey) {
+        const wd = getWeekdayFromDateKey(todayKey);
+        const diffFromMonday = (wd + 6) % 7;
+        const weekStart = addDaysToDateKey(todayKey, -diffFromMonday);
+        const weekEnd = addDaysToDateKey(weekStart, 6);
+        const weekDays = Array.from({ length: 7 }, (_, i) => addDaysToDateKey(weekStart, i));
+        return { weekStart, weekEnd, weekDays };
+      }
+
       function matchesRecurrenceDay(dateKey, task) {
         const recurrence = task.recurrence ?? "none";
         const day = getWeekdayFromDateKey(dateKey);
@@ -729,8 +997,9 @@
 
       function computeInitialDueDate(task, todayKey) {
         const recurrence = task.recurrence ?? "none";
-        const start = task.startDate || todayKey;
-        const baseline = start > todayKey ? start : todayKey;
+        const start = task.startDate;
+        if (!start && recurrence === "none") return undefined;
+        const baseline = start && start > todayKey ? start : todayKey;
         if (recurrence === "none" || recurrence === "daily" || recurrence === "custom_interval" || recurrence === "monthly") {
           return baseline;
         }
@@ -759,25 +1028,107 @@
 
       function getEffectiveDueDate(task, todayKey) {
         const recurrence = task.recurrence ?? "none";
-        const start = task.startDate || todayKey;
+        const start = task.startDate;
         if (task.nextDueDate) {
+          if (!start) return task.nextDueDate;
           return start > task.nextDueDate ? start : task.nextDueDate;
         }
-        if (start > todayKey) return start;
-        if (recurrence === "weekdays" || recurrence === "weekends" || recurrence === "specific_days") {
+        if (start) {
+          if (start > todayKey) return start;
+          if (recurrence === "weekdays" || recurrence === "weekends" || recurrence === "specific_days") {
+            return findFirstMatchingDateOnOrAfter(todayKey, task);
+          }
+          return start;
+        }
+        if (recurrence !== "none") {
           return findFirstMatchingDateOnOrAfter(todayKey, task);
         }
-        return todayKey;
+        return undefined;
       }
 
       function isTaskScheduledForFuture(task, todayKey) {
         if (task.done) return false;
         const effective = getEffectiveDueDate(task, todayKey);
-        return effective > todayKey;
+        return Boolean(effective && effective > todayKey);
+      }
+
+      function isTaskCarriedOver(task, todayKey) {
+        if (task.done) return false;
+        const effective = getEffectiveDueDate(task, todayKey);
+        return Boolean(effective && effective < todayKey);
+      }
+
+      function isTaskDueTodayOrOverdue(task, todayKey) {
+        if (task.done) return false;
+        const effective = getEffectiveDueDate(task, todayKey);
+        return Boolean(effective && effective <= todayKey);
+      }
+
+      function isTaskUnscheduled(task, todayKey) {
+        if (task.done) return false;
+        return !getEffectiveDueDate(task, todayKey);
+      }
+
+      function doesTaskOccurOnDate(task, dateKey, todayKey) {
+        if (task.done || !dateKey) return false;
+        const effective = getEffectiveDueDate(task, todayKey);
+        if (!effective) return false;
+        if (effective === dateKey) return true;
+        const recurrence = task.recurrence ?? "none";
+        if (dateKey > todayKey && recurrence !== "none") {
+          const baseline = effective >= todayKey ? effective : todayKey;
+          if (dateKey < baseline) return false;
+          if (recurrence === "daily") return true;
+          if (recurrence === "weekdays" || recurrence === "weekends" || recurrence === "specific_days") {
+            return matchesRecurrenceDay(dateKey, task);
+          }
+          if (recurrence === "monthly") {
+            return parseDateKey(dateKey).getDate() === parseDateKey(baseline).getDate();
+          }
+          if (recurrence === "custom_interval") {
+            const rawVal = Math.max(1, Math.round(task.intervalValue ?? 1));
+            const step = task.intervalUnit === "weeks" ? rawVal * 7 : rawVal;
+            const diffDays = Math.round(
+              (parseDateKey(dateKey).getTime() - parseDateKey(baseline).getTime()) / 86_400_000,
+            );
+            return diffDays >= 0 && diffDays % step === 0;
+          }
+        }
+        return false;
+      }
+
+      function formatCalendarMonthTitleHu(weekDays) {
+        if (!weekDays || weekDays.length === 0) return "";
+        const first = parseDateKey(weekDays[0]);
+        const last = parseDateKey(weekDays[weekDays.length - 1]);
+        const firstMonth = new Intl.DateTimeFormat("hu-HU", { month: "long" }).format(first);
+        const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+        if (first.getFullYear() === last.getFullYear() && first.getMonth() === last.getMonth()) {
+          return `${first.getFullYear()}. ${cap(firstMonth)}`;
+        }
+        if (first.getFullYear() === last.getFullYear()) {
+          const firstShort = new Intl.DateTimeFormat("hu-HU", { month: "short" }).format(first);
+          const lastShort = new Intl.DateTimeFormat("hu-HU", { month: "short" }).format(last);
+          return `${first.getFullYear()}. ${cap(firstShort)} – ${lastShort}`;
+        }
+        const firstShort = new Intl.DateTimeFormat("hu-HU", { month: "short" }).format(first);
+        const lastShort = new Intl.DateTimeFormat("hu-HU", { month: "short" }).format(last);
+        return `${first.getFullYear()}. ${cap(firstShort)} – ${last.getFullYear()}. ${lastShort}`;
+      }
+
+      function formatSelectedDayHeadingHu(dateKey, todayKey) {
+        if (!dateKey) return "";
+        const d = parseDateKey(dateKey);
+        const wdName = WEEKDAY_FULL_NAMES[d.getDay()] || "";
+        const monthDay = new Intl.DateTimeFormat("hu-HU", { month: "long", day: "numeric" }).format(d);
+        if (dateKey === todayKey) return `Ma · ${wdName}, ${monthDay}`;
+        if (dateKey === addDaysToDateKey(todayKey, 1)) return `Holnap · ${wdName}, ${monthDay}`;
+        if (dateKey === addDaysToDateKey(todayKey, -1)) return `Tegnap · ${wdName}, ${monthDay}`;
+        return `${wdName}, ${monthDay}`;
       }
 
       function formatDueDateHu(dateKey, todayKey) {
-        if (!dateKey) return "Ma";
+        if (!dateKey) return "Dátum nélkül";
         if (dateKey === todayKey) return "Ma";
         if (dateKey === addDaysToDateKey(todayKey, 1)) return "Holnap";
         if (dateKey === addDaysToDateKey(todayKey, -1)) return "Tegnap";
@@ -786,6 +1137,31 @@
           day: "numeric",
           weekday: "short",
         }).format(parseDateKey(dateKey));
+      }
+
+      function formatTaskDateBadgeLabel(effectiveDate, dueTime, todayKey) {
+        if (!effectiveDate) {
+          return dueTime ? `Dátum nélkül · ${dueTime}` : "Dátum nélkül";
+        }
+        if (effectiveDate === todayKey) {
+          return dueTime ? `Ma ${dueTime}` : "Ma";
+        }
+        if (effectiveDate === addDaysToDateKey(todayKey, 1)) {
+          return dueTime ? `Holnap ${dueTime}` : "Holnap";
+        }
+        if (effectiveDate === addDaysToDateKey(todayKey, -1)) {
+          return dueTime ? `Tegnap ${dueTime}` : "Tegnap";
+        }
+        const { weekStart, weekEnd } = getCurrentWeekBounds(todayKey);
+        if (effectiveDate > todayKey && effectiveDate >= weekStart && effectiveDate <= weekEnd) {
+          const dayName = WEEKDAY_FULL_NAMES[getWeekdayFromDateKey(effectiveDate)] || formatDueDateHu(effectiveDate, todayKey);
+          return dueTime ? `${dayName} ${dueTime}` : dayName;
+        }
+        const shortDate = new Intl.DateTimeFormat("hu-HU", {
+          month: "short",
+          day: "numeric",
+        }).format(parseDateKey(effectiveDate));
+        return dueTime ? `${shortDate} ${dueTime}` : shortDate;
       }
 
       function formatSessionDateDotHu(dateKey) {
@@ -839,6 +1215,7 @@
         const [hh, mm] = task.dueTime.split(":").map(Number);
         if (!Number.isFinite(hh) || !Number.isFinite(mm)) return null;
         const effectiveDate = getEffectiveDueDate(task, todayKey);
+        if (!effectiveDate) return null;
         const d = parseDateKey(effectiveDate);
         d.setHours(hh, mm, 0, 0);
         return d.getTime();
@@ -936,13 +1313,32 @@
         return [
           {
             id: "starter-1",
+            title: "Elmaradt e-mailek megválaszolása",
+            done: false,
+            createdAt: Date.now() - 1000 * 60 * 20,
+            category: "Munka",
+            blockColor: "focus",
+            durationMinutes: 60,
+            expanded: false,
+            startDate: today,
+            dueTime: "10:00",
+            recurrence: "none",
+            reminderOffsets: [...DEFAULT_REMINDER_OFFSETS],
+            steps: [],
+          },
+          {
+            id: "starter-2",
             title: "Íróasztal gyors rendberakása",
             done: false,
             createdAt: Date.now() - 1000 * 60 * 15,
             category: "Háztartás",
-            expanded: true,
+            blockColor: "life",
+            durationMinutes: 30,
+            expanded: false,
             startDate: today,
+            dueTime: "14:00",
             recurrence: "none",
+            reminderOffsets: [...DEFAULT_REMINDER_OFFSETS],
             steps: [
               { id: "s1", title: "Fogj meg egy bögrét vagy tányért és vidd ki a konyhába", minutes: 1, done: false },
               { id: "s2", title: "Dobd ki a látható szemetet és papírfecniket", minutes: 2, done: false },
@@ -950,14 +1346,36 @@
             ],
           },
           {
-            id: "starter-2",
-            title: "Elmaradt e-mailek megválaszolása",
+            id: "starter-3-prep",
+            title: "Utazás / Készülődés",
             done: false,
-            createdAt: Date.now() - 1000 * 60 * 5,
-            category: "Munka",
+            createdAt: Date.now() - 1000 * 60 * 10,
+            category: "Ügyintézés",
+            blockColor: "prep",
+            durationMinutes: 30,
+            isPrepBuffer: true,
+            linkedParentTaskId: "starter-3",
+            reminderNote: "Orvosi kontroll / Időpont",
             expanded: false,
             startDate: today,
+            dueTime: "16:00",
             recurrence: "none",
+            reminderOffsets: [...DEFAULT_REMINDER_OFFSETS],
+            steps: [],
+          },
+          {
+            id: "starter-3",
+            title: "Orvosi kontroll / Időpont",
+            done: false,
+            createdAt: Date.now() - 1000 * 60 * 9,
+            category: "Ügyintézés",
+            blockColor: "fixed",
+            durationMinutes: 60,
+            expanded: false,
+            startDate: today,
+            dueTime: "16:30",
+            recurrence: "none",
+            reminderOffsets: [...DEFAULT_REMINDER_OFFSETS],
             steps: [],
           },
         ];
@@ -984,47 +1402,64 @@
 
       function sanitizeTasks(raw) {
         if (!Array.isArray(raw)) return buildInitialTasks();
-        const today = getTodayKey();
         return raw
           .filter((item) => Boolean(item && typeof item.id === "string" && typeof item.title === "string"))
-          .map((item) => ({
-            id: String(item.id),
-            title: String(item.title),
-            done: Boolean(item.done),
-            createdAt: typeof item.createdAt === "number" ? item.createdAt : Date.now(),
-            completedAt: typeof item.completedAt === "number" ? item.completedAt : undefined,
-            completedDateKey: typeof item.completedDateKey === "string" ? item.completedDateKey : undefined,
-            category: typeof item.category === "string" && VALID_CATEGORIES.has(item.category) ? item.category : undefined,
-            expanded: Boolean(item.expanded),
-            reminderNote: typeof item.reminderNote === "string" ? item.reminderNote : undefined,
-            source: item.source === "photo_chaos" || item.source === "fridge_recipe" ? item.source : undefined,
-            startDate: typeof item.startDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(item.startDate) ? item.startDate : today,
-            dueTime: typeof item.dueTime === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(item.dueTime) ? item.dueTime : undefined,
-            snoozedUntil: typeof item.snoozedUntil === "number" ? item.snoozedUntil : undefined,
-            recurrence: typeof item.recurrence === "string" && VALID_RECURRENCES.has(item.recurrence) ? item.recurrence : "none",
-            intervalValue: typeof item.intervalValue === "number" && item.intervalValue >= 1 ? Math.round(item.intervalValue) : undefined,
-            intervalUnit: item.intervalUnit === "weeks" ? "weeks" : item.intervalUnit === "days" ? "days" : undefined,
-            selectedWeekdays: Array.isArray(item.selectedWeekdays)
-              ? item.selectedWeekdays.filter((d) => typeof d === "number" && d >= 0 && d <= 6)
-              : undefined,
-            nextDueDate: typeof item.nextDueDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(item.nextDueDate) ? item.nextDueDate : undefined,
-            alarmSound: typeof item.alarmSound === "string" && VALID_ALARM_SOUNDS.has(item.alarmSound) ? item.alarmSound : undefined,
-            currentStreak: typeof item.currentStreak === "number" && item.currentStreak >= 0 ? Math.round(item.currentStreak) : undefined,
-            totalCompletions: typeof item.totalCompletions === "number" && item.totalCompletions >= 0 ? Math.round(item.totalCompletions) : undefined,
-            lastCompletedDateKey: typeof item.lastCompletedDateKey === "string" && /^\d{4}-\d{2}-\d{2}$/.test(item.lastCompletedDateKey) ? item.lastCompletedDateKey : undefined,
-            prevStreakBeforeToday: typeof item.prevStreakBeforeToday === "number" && item.prevStreakBeforeToday >= 0 ? Math.round(item.prevStreakBeforeToday) : undefined,
-            prevLastCompletedDateKey: typeof item.prevLastCompletedDateKey === "string" && /^\d{4}-\d{2}-\d{2}$/.test(item.prevLastCompletedDateKey) ? item.prevLastCompletedDateKey : undefined,
-            steps: Array.isArray(item.steps)
-              ? item.steps
-                  .filter((s) => Boolean(s && typeof s.id === "string" && typeof s.title === "string"))
-                  .map((s) => ({
-                    id: String(s.id),
-                    title: String(s.title),
-                    minutes: typeof s.minutes === "number" && s.minutes > 0 ? Math.round(s.minutes) : 3,
-                    done: Boolean(s.done),
-                  }))
-              : [],
-          }));
+          .map((item) => {
+            const category = normalizeLifeCategory(item.category);
+            const blockColor = VALID_BLOCK_COLORS.has(item.blockColor)
+              ? item.blockColor
+              : inferBlockColor(item.title, category);
+            return {
+              id: String(item.id),
+              title: String(item.title),
+              done: Boolean(item.done),
+              createdAt: typeof item.createdAt === "number" ? item.createdAt : Date.now(),
+              completedAt: typeof item.completedAt === "number" ? item.completedAt : undefined,
+              completedDateKey: typeof item.completedDateKey === "string" ? item.completedDateKey : undefined,
+              category,
+              blockColor,
+              durationMinutes:
+                typeof item.durationMinutes === "number" && item.durationMinutes >= 15
+                  ? Math.min(360, Math.round(item.durationMinutes))
+                  : blockColor === "fixed"
+                    ? 60
+                    : 30,
+              isPrepBuffer: Boolean(item.isPrepBuffer),
+              linkedParentTaskId: typeof item.linkedParentTaskId === "string" ? item.linkedParentTaskId : undefined,
+              reminderOffsets: Array.isArray(item.reminderOffsets)
+                ? item.reminderOffsets.filter((n) => typeof n === "number" && n > 0)
+                : [...DEFAULT_REMINDER_OFFSETS],
+              expanded: Boolean(item.expanded),
+              reminderNote: typeof item.reminderNote === "string" ? item.reminderNote : undefined,
+              source: item.source === "photo_chaos" || item.source === "fridge_recipe" ? item.source : undefined,
+              startDate: typeof item.startDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(item.startDate) ? item.startDate : undefined,
+              dueTime: typeof item.dueTime === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(item.dueTime) ? item.dueTime : undefined,
+              snoozedUntil: typeof item.snoozedUntil === "number" ? item.snoozedUntil : undefined,
+              recurrence: typeof item.recurrence === "string" && VALID_RECURRENCES.has(item.recurrence) ? item.recurrence : "none",
+              intervalValue: typeof item.intervalValue === "number" && item.intervalValue >= 1 ? Math.round(item.intervalValue) : undefined,
+              intervalUnit: item.intervalUnit === "weeks" ? "weeks" : item.intervalUnit === "days" ? "days" : undefined,
+              selectedWeekdays: Array.isArray(item.selectedWeekdays)
+                ? item.selectedWeekdays.filter((d) => typeof d === "number" && d >= 0 && d <= 6)
+                : undefined,
+              nextDueDate: typeof item.nextDueDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(item.nextDueDate) ? item.nextDueDate : undefined,
+              alarmSound: typeof item.alarmSound === "string" && VALID_ALARM_SOUNDS.has(item.alarmSound) ? item.alarmSound : undefined,
+              currentStreak: typeof item.currentStreak === "number" && item.currentStreak >= 0 ? Math.round(item.currentStreak) : undefined,
+              totalCompletions: typeof item.totalCompletions === "number" && item.totalCompletions >= 0 ? Math.round(item.totalCompletions) : undefined,
+              lastCompletedDateKey: typeof item.lastCompletedDateKey === "string" && /^\d{4}-\d{2}-\d{2}$/.test(item.lastCompletedDateKey) ? item.lastCompletedDateKey : undefined,
+              prevStreakBeforeToday: typeof item.prevStreakBeforeToday === "number" && item.prevStreakBeforeToday >= 0 ? Math.round(item.prevStreakBeforeToday) : undefined,
+              prevLastCompletedDateKey: typeof item.prevLastCompletedDateKey === "string" && /^\d{4}-\d{2}-\d{2}$/.test(item.prevLastCompletedDateKey) ? item.prevLastCompletedDateKey : undefined,
+              steps: Array.isArray(item.steps)
+                ? item.steps
+                    .filter((s) => Boolean(s && typeof s.id === "string" && typeof s.title === "string"))
+                    .map((s) => ({
+                      id: String(s.id),
+                      title: String(s.title),
+                      minutes: typeof s.minutes === "number" && s.minutes > 0 ? Math.round(s.minutes) : 3,
+                      done: Boolean(s.done),
+                    }))
+                : [],
+            };
+          });
       }
 
       function sanitizeIdeas(raw) {
@@ -1042,7 +1477,7 @@
               text: String(item.text),
               createdAt,
               sessionDate,
-              category: typeof item.category === "string" && VALID_CATEGORIES.has(item.category) ? item.category : undefined,
+              category: normalizeLifeCategory(item.category),
             };
           });
       }
@@ -1083,7 +1518,7 @@
             stepId: typeof item.stepId === "string" ? item.stepId : undefined,
             title: String(item.title),
             parentTaskTitle: typeof item.parentTaskTitle === "string" ? item.parentTaskTitle : undefined,
-            category: typeof item.category === "string" && VALID_CATEGORIES.has(item.category) ? item.category : undefined,
+            category: normalizeLifeCategory(item.category),
             kind: item.kind === "step" || item.kind === "focus" ? item.kind : "task",
             minutes: typeof item.minutes === "number" ? item.minutes : undefined,
           }));
@@ -1552,7 +1987,7 @@
             });
             continue;
           }
-          if (!isTaskScheduledForFuture(task, todayKey)) {
+          if (isTaskDueTodayOrOverdue(task, todayKey)) {
             rolledUnfinishedCount += 1;
             nextTasks.push({
               ...task,
@@ -1850,6 +2285,19 @@
         } catch {}
       }
 
+      function sendPreEventNotification(task, offsetMinutes) {
+        if (typeof window === "undefined" || !("Notification" in window) || Notification.permission !== "granted") {
+          return;
+        }
+        try {
+          const n = new Notification(`🔔 ${offsetMinutes} perc múlva: ${task.title}`, {
+            body: task.dueTime ? `Időpont: ${task.dueTime} · CsakEgy emlékeztető` : "Hamarosan kezdődik · CsakEgy",
+            tag: `pre-${task.id}-${offsetMinutes}`,
+          });
+          n.onclick = () => { window.focus(); n.close(); };
+        } catch {}
+      }
+
       function escapeIcsText(value) {
         return value.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
       }
@@ -2051,29 +2499,46 @@
         return { startDate, dueTime };
       }
 
-      function parseBrainDumpLocal(text, todayKey) {
-        const rawSegments = text
-          .split(/\n+|;+|\.\s+|\s+(?:és utána|aztán|majd|valamint|és még|továbbá)\s+|,(?!\d)/i)
+      function splitBrainDumpClausesLocal(text) {
+        const primary = text
+          .split(/\n+|;+|[.!?]+\s+|\s+(?:és utána|aztán|majd|valamint|és még|továbbá|ja meg|meg még|amúgy|illetve|plusz|meg az is hogy)\s+|,(?!\d)/i)
           .map((s) => s.trim())
           .filter(Boolean);
 
-        const shoppingVerbRx = /^(?:kell\s+venni|venni\s+kell|vegyek|vegytük|vegyünk|vásárolni|vásároljak|boltba|kell\s+a\s+boltból)\s+/i;
-        const shoppingItemRx = /\b(tej|kenyér|vaj|tojás|sajt|kávé|cukor|liszt|alma|banán|citrom|paprika|paradicsom|krumpli|hagyma|csirke|sonka|szalámi|felvágott|joghurt|túró|tejföl|olaj|tészta|rizs|ásványvíz|wc\s*papír|papírzsebkendő|mosószer|öblítő|sampon|tusfürdő|fogkrém|szappan|macskaeledel|kutyaeledel)\b/i;
+        const starterSplitRx = /\s+(?:és|meg)\s+(?=(?:(?:fel|el|meg|be|ki|le|át|oda|vissza)\s+)?(?:kell|kéne|szükséges|szeretnék|fogok|érdemes|jó lenne|eszembe jutott|időpont|holnapután|holnap|ma\b|tegnap|hétfő|kedd|szerd|csütörtök|péntek|szombat|vasárnap|hív|küld|ír|vesz|venni|vásárol|csinál|fizet|utal|intéz|mos|takarít|főz|rend|tanul|olvas|visz|megy|ötlet))/i;
+        const result = [];
+        for (const chunk of primary) {
+          const subs = chunk
+            .split(starterSplitRx)
+            .map((s) => s.replace(/^(?:és|meg|aztán|majd|amúgy|ja meg)\s+/i, "").trim())
+            .filter(Boolean);
+          result.push(...subs);
+        }
+        return result.length > 0 ? result : [text.trim()].filter(Boolean);
+      }
+
+      function parseBrainDumpLocal(text, todayKey) {
+        const rawSegments = splitBrainDumpClausesLocal(text);
+
+        const shoppingVerbRx = /^(?:kell\s+venni|venni\s+kell|venni\s+kéne|kéne\s+venni|vegyek|vegyünk|vásárolni|vásároljak|boltba|kell\s+a\s+boltból|elfogyott\s+(?:a|az)?)\s+/i;
+        const shoppingItemRx = /\b(tej|kenyér|vaj|tojás|sajt|kávé|cukor|liszt|alma|banán|citrom|paprika|paradicsom|krumpli|hagyma|csirke|sonka|szalámi|felvágott|joghurt|túró|tejföl|olaj|tészta|rizs|ásványvíz|wc\s*papír|papírzsebkendő|mosószer|öblítő|sampon|tusfürdő|fogkrém|szappan|macskaeledel|macskaalom|kutyaeledel)\b/i;
+        const ideaCueRx = /\b(ötlet|eszembe\s+jutott|jó\s+lenne\s+egyszer|mi\s+lenne\s+ha|gondolkoztam|kíváncsi\s+vagyok|inspiráció|tervbe\s+vettem|blogtéma|projektötlet)\b/i;
+        const taskActionRx = /\b(kell|kéne|hívni|hívjam|küldeni|küldjem|befizetni|utalni|elintézni|megcsinálni|orvos|fogorvos|időpont|határidő|számla|adó|email|e-mail|mosás|takarít|főz)\b/i;
 
         const items = [];
-        for (const seg of rawSegments.length > 0 ? rawSegments : [text.trim()]) {
+        for (const seg of rawSegments) {
           const lower = seg.toLowerCase();
           const hasShoppingCue =
-            /\b(venni|vásárol|bevásárl|boltból)\b/i.test(lower) || shoppingItemRx.test(lower);
+            /\b(venni|vásárol|bevásárl|boltból|elfogyott)\b/i.test(lower) || shoppingItemRx.test(lower);
 
-          if (hasShoppingCue && seg.length <= 70 && !/\b(feladat|időpont|orvos|számla|email)\b/i.test(lower)) {
+          if (hasShoppingCue && seg.length <= 95 && !/\b(feladat|időpont|orvos|fogorvos|számla|email|e-mail|ötlet)\b/i.test(lower)) {
             let cleaned = seg
               .replace(shoppingVerbRx, "")
-              .replace(/\b(kell\s+venni|venni\s+kell|vegyek|kell)\b/gi, "")
+              .replace(/\b(kell\s+venni|venni\s+kell|venni\s+kéne|kéne\s+venni|vegyek|kell|kéne|a\s+boltban|a\s+boltból|itthon)\b/gi, "")
               .trim();
             const subItems = cleaned
-              .split(/\s+és\s+/i)
-              .map((p) => p.trim())
+              .split(/\s+(?:és|meg)\s+/i)
+              .map((p) => p.replace(/^(?:a|az|egy)\s+/i, "").trim())
               .filter(Boolean);
             for (const sub of subItems) {
               const title = sub.charAt(0).toUpperCase() + sub.slice(1);
@@ -2084,12 +2549,13 @@
 
           const { startDate, dueTime } = extractRelativeDateAndTimeLocal(seg, todayKey);
           const cleanTitle = seg.charAt(0).toUpperCase() + seg.slice(1);
+          const isIdea = ideaCueRx.test(lower) && !taskActionRx.test(lower) && !dueTime;
           items.push({
             title: cleanTitle,
-            kind: "task",
+            kind: isIdea ? "idea" : "task",
             category: classifyHungarianTextLocal(seg),
             ...(startDate ? { startDate } : {}),
-            ...(dueTime ? { dueTime } : {}),
+            ...(dueTime && !isIdea ? { dueTime } : {}),
           });
         }
         return items.length > 0
@@ -2145,28 +2611,59 @@
               body: JSON.stringify({ text }),
             });
             const data = await res.json();
-            if (res.ok && data && data.category) return data.category;
+            const norm = data && data.category ? normalizeLifeCategory(data.category) : undefined;
+            if (res.ok && norm) return norm;
           } catch {}
         }
         return classifyHungarianTextLocal(text);
       }
 
+      function splitTextIntoApiChunks(text, maxLen = 3600) {
+        const trimmed = text.trim();
+        if (trimmed.length <= maxLen) return [trimmed];
+        const chunks = [];
+        let remaining = trimmed;
+        while (remaining.length > maxLen) {
+          let cut = remaining.lastIndexOf("\n", maxLen);
+          if (cut < maxLen * 0.4) cut = remaining.lastIndexOf(". ", maxLen);
+          if (cut < maxLen * 0.4) cut = remaining.lastIndexOf(" ", maxLen);
+          if (cut < maxLen * 0.3) cut = maxLen;
+          chunks.push(remaining.slice(0, cut + 1).trim());
+          remaining = remaining.slice(cut + 1).trim();
+        }
+        if (remaining) chunks.push(remaining);
+        return chunks.filter(Boolean);
+      }
+
       async function parseBrainDumpWithFallback(text, todayKey) {
         if (canUseServerApi()) {
           try {
-            const res = await fetch("/api/brain-dump-parse", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ text, todayKey }),
-            });
-            const raw = await res.text();
-            const data = JSON.parse(raw);
-            if (res.ok && data && Array.isArray(data.items) && data.items.length > 0) {
-              return data.items.map((item) => ({
-                ...item,
-                kind: item.kind === "shopping" ? "shopping" : "task",
-              }));
+            const chunks = splitTextIntoApiChunks(text, 3600);
+            const allItems = [];
+            for (const chunk of chunks) {
+              const res = await fetch("/api/brain-dump-parse", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ text: chunk, todayKey }),
+              });
+              const raw = await res.text();
+              const data = JSON.parse(raw);
+              if (!res.ok || !data || !Array.isArray(data.items) || data.items.length === 0) {
+                throw new Error("API parse fallback");
+              }
+              for (const item of data.items) {
+                const kind = item.kind === "shopping" ? "shopping" : item.kind === "idea" ? "idea" : "task";
+                const category =
+                  normalizeLifeCategory(item.category) ||
+                  (kind === "shopping" ? "Háztartás" : classifyHungarianTextLocal(item.title || ""));
+                allItems.push({
+                  ...item,
+                  kind,
+                  category,
+                });
+              }
             }
+            if (allItems.length > 0) return allItems;
           } catch {}
         }
         return parseBrainDumpLocal(text, todayKey);
@@ -2361,6 +2858,8 @@
         nowMs,
         isBreakingDown,
         breakdownError,
+        isFeaturedHero = false,
+        onSetAsHeroFocus,
         onToggleTask,
         onDeleteTask,
         onToggleExpand,
@@ -2377,20 +2876,22 @@
         const [scheduleExpanded, setScheduleExpanded] = useState(false);
 
         const todayKey = toDateKey();
-        const startDate = task.startDate || todayKey;
+        const startDate = task.startDate || "";
         const recurrence = task.recurrence ?? "none";
         const intervalValue = Math.max(1, Math.round(task.intervalValue ?? 2));
         const intervalUnit = task.intervalUnit ?? "days";
         const selectedWeekdays =
           task.selectedWeekdays && task.selectedWeekdays.length > 0
             ? task.selectedWeekdays
-            : [getWeekdayFromDateKey(startDate)];
+            : [getWeekdayFromDateKey(startDate || todayKey)];
 
-        const effectiveDueDate = task.nextDueDate || (startDate > todayKey ? startDate : todayKey);
+        const effectiveDueDate = getEffectiveDueDate(task, todayKey);
         const scheduledForFuture = isTaskScheduledForFuture(task, todayKey);
+        const carriedOver = isTaskCarriedOver(task, todayKey);
         const hasCustomSchedule =
           recurrence !== "none" ||
-          startDate > todayKey ||
+          Boolean(startDate && startDate > todayKey) ||
+          !startDate ||
           Boolean(task.dueTime) ||
           Boolean(task.alarmSound);
 
@@ -2402,6 +2903,17 @@
         const totalSteps = task.steps.length;
         const doneSteps = task.steps.filter((s) => s.done).length;
         const nextStep = task.steps.find((s) => !s.done);
+
+        const dateBadgeLabel = formatTaskDateBadgeLabel(effectiveDueDate, task.dueTime, todayKey);
+        const dateBadgeClass = !effectiveDueDate
+          ? "bg-black/5 text-[#5A6660] border-black/10 dark:bg-white/8 dark:text-[#9AA6B5] dark:border-white/10"
+          : carriedOver
+            ? "bg-[#F5B983]/16 text-[#8C4A19] border-[#F5B983]/30 dark:bg-[#F5B983]/10 dark:text-[#F5B983] dark:border-[#F5B983]/20"
+            : effectiveDueDate === todayKey
+              ? isOverdueNow && task.dueTime && !task.done
+                ? "bg-red-500/10 text-red-700 border-red-500/20 dark:bg-red-400/12 dark:text-red-300 dark:border-red-400/25"
+                : "bg-[#2D7A5E]/12 text-[#24634C] border-[#2D7A5E]/22 dark:bg-[#7FD4B0]/12 dark:text-[#7FD4B0] dark:border-[#7FD4B0]/22"
+              : "bg-sky-500/10 text-sky-700 border-sky-500/20 dark:bg-sky-400/12 dark:text-sky-300 dark:border-sky-400/20";
 
         const handleManualSubmit = (e) => {
           e.preventDefault();
@@ -2422,14 +2934,28 @@
 
         return (
           <article
-            className={`rounded-2xl border p-5 sm:p-6 transition-colors ${
+            className={`rounded-2xl p-5 sm:p-6 transition-colors ${
               task.done
-                ? "border-black/5 bg-[#FFFFFF]/60 opacity-75 dark:border-white/5 dark:bg-[#1A2029]/60"
-                : isOverdueNow
-                  ? "border-red-500/45 bg-[#FFFFFF] dark:border-red-400/45 dark:bg-[#1A2029]"
-                  : "border-black/8 bg-[#FFFFFF] dark:border-white/8 dark:bg-[#1A2029]"
+                ? "border border-black/5 bg-[#FFFFFF]/60 opacity-75 dark:border-white/5 dark:bg-[#1A2029]/60"
+                : isFeaturedHero
+                  ? "border-2 border-[#2D7A5E]/40 bg-[#FFFFFF] shadow-sm dark:border-[#7FD4B0]/40 dark:bg-[#1A2029]"
+                  : isOverdueNow && effectiveDueDate === todayKey
+                    ? "border border-red-500/40 bg-[#FFFFFF] dark:border-red-400/40 dark:bg-[#1A2029]"
+                    : "border border-black/8 bg-[#FFFFFF] dark:border-white/8 dark:bg-[#1A2029]"
             }`}
           >
+            {isFeaturedHero && !task.done && (
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#2D7A5E]/12 pb-2.5 dark:border-[#7FD4B0]/15">
+                <div className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#2D7A5E] dark:text-[#7FD4B0]">
+                  <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                  <span>Most erre figyelj · CsakEgy</span>
+                </div>
+                <span className="text-[11px] font-medium text-[#5A6660] dark:text-[#9AA6B5]">
+                  {nextStep ? `Következő lépés: ~${nextStep.minutes} perc` : "Elég csak ezzel az eggyel kezdeni"}
+                </span>
+              </div>
+            )}
+
             <div className="flex items-start gap-3">
               <button
                 type="button"
@@ -2450,7 +2976,9 @@
 
               <div className="min-w-0 flex-1 pt-1">
                 <h3
-                  className={`font-display text-lg font-bold leading-snug tracking-tight sm:text-xl ${
+                  className={`font-display font-bold leading-snug tracking-tight ${
+                    isFeaturedHero ? "text-xl sm:text-2xl" : "text-lg sm:text-xl"
+                  } ${
                     task.done
                       ? "line-through text-[#5A6660] dark:text-[#9AA6B5]"
                       : "text-[#1D2421] dark:text-[#EDF1F5]"
@@ -2459,19 +2987,32 @@
                   {task.title}
                 </h3>
 
-                <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[#5A6660] dark:text-[#9AA6B5]">
-                  {(task.category || task.isCategorizing) && (
-                    <CategoryTag category={task.category} isCategorizing={task.isCategorizing} />
+                <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-[#5A6660] dark:text-[#9AA6B5]">
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-semibold leading-tight ${dateBadgeClass}`}
+                  >
+                    {task.dueTime ? (
+                      <Clock className="h-3 w-3 shrink-0" />
+                    ) : (
+                      <Calendar className="h-3 w-3 shrink-0" />
+                    )}
+                    <span className="font-mono-tabular whitespace-nowrap">{dateBadgeLabel}</span>
+                  </span>
+
+                  {carriedOver && (
+                    <span className="inline-flex items-center gap-1 rounded-lg border border-[#F5B983]/35 bg-[#F5B983]/20 px-2 py-0.5 text-[11px] font-semibold leading-tight text-[#8C4A19] dark:border-[#F5B983]/25 dark:bg-[#F5B983]/14 dark:text-[#F5B983]">
+                      <span>Áthúzódó</span>
+                    </span>
                   )}
 
                   {(task.category || task.isCategorizing) && (
-                    <span aria-hidden="true" className="opacity-40">•</span>
+                    <CategoryTag category={task.category} isCategorizing={task.isCategorizing} />
                   )}
 
                   {task.source === "photo_chaos" && (
                     <span className="inline-flex items-center gap-1 font-medium text-[#C86D3B] dark:text-[#F5B983]">
                       <Camera className="h-3.5 w-3.5 shrink-0" />
-                      <span>Fotó alapú mini-projekt</span>
+                      <span>Fotó alapú</span>
                     </span>
                   )}
 
@@ -2482,65 +3023,32 @@
                     </span>
                   )}
 
-                  {dueTs !== null && task.dueTime && (
+                  {dueTs !== null && task.dueTime && !carriedOver && (
                     <span
-                      className={`inline-flex items-center gap-1 font-semibold ${
+                      className={`inline-flex items-center gap-1 text-[11px] font-semibold ${
                         isOverdueNow
                           ? "text-red-600 dark:text-red-400"
                           : "text-[#C86D3B] dark:text-[#F5B983]"
                       }`}
                     >
-                      <Clock className="h-3.5 w-3.5 shrink-0" />
-                      <span className="font-mono-tabular">{task.dueTime}</span>
-                      <span aria-hidden="true" className="opacity-60">·</span>
                       <span>
                         {isSnoozedNow
-                          ? "10p halasztva"
-                          : formatDueCountdownHu(dueTs, nowMs)}
+                          ? "· 10p halasztva"
+                          : `· ${formatDueCountdownHu(dueTs, nowMs)}`}
                       </span>
                     </span>
                   )}
 
-                  {(recurrence !== "none" || startDate > todayKey) && (
-                    <span
-                      className={`inline-flex items-center gap-1.5 font-medium ${
-                        scheduledForFuture
-                          ? "text-[#2D7A5E] dark:text-[#7FD4B0]"
-                          : "text-[#5A6660] dark:text-[#9AA6B5]"
-                      }`}
-                    >
-                      {recurrence !== "none" ? (
-                        <>
-                          <Repeat className="h-3.5 w-3.5 shrink-0 text-[#C86D3B] dark:text-[#F5B983]" />
-                          <span>{formatRecurrenceRuleHu(task)}</span>
-                          <span aria-hidden="true" className="opacity-50">·</span>
-                          <span>
-                            {task.done
-                              ? `Következő: ${formatDueDateHu(
-                                  computeNextDueDateAfterCompletion(task, todayKey) || effectiveDueDate,
-                                  todayKey,
-                                )}`
-                              : effectiveDueDate === todayKey
-                                ? "Ma esedékes"
-                                : `Következő: ${formatDueDateHu(effectiveDueDate, todayKey)}`}
-                          </span>
-                        </>
-                      ) : (
-                        <>
-                          <CalendarClock className="h-3.5 w-3.5 shrink-0 text-[#2D7A5E] dark:text-[#7FD4B0]" />
-                          <span>
-                            {effectiveDueDate === todayKey
-                              ? "Ma esedékes"
-                              : `Következő: ${formatDueDateHu(effectiveDueDate, todayKey)}`}
-                          </span>
-                        </>
-                      )}
+                  {recurrence !== "none" && (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#5A6660] dark:text-[#9AA6B5]">
+                      <Repeat className="h-3 w-3 shrink-0 text-[#C86D3B] dark:text-[#F5B983]" />
+                      <span>{formatRecurrenceRuleHu(task)}</span>
                     </span>
                   )}
 
                   {streakDisplay && (
                     <span
-                      className={`inline-flex flex-wrap items-center gap-1.5 font-semibold ${
+                      className={`inline-flex flex-wrap items-center gap-1 text-[11px] font-semibold ${
                         streakDisplay.isNewMomentum
                           ? "text-[#2D7A5E] dark:text-[#7FD4B0]"
                           : "text-[#C86D3B] dark:text-[#F5B983]"
@@ -2557,14 +3065,14 @@
                   )}
 
                   {task.alarmSound && (
-                    <span className="inline-flex items-center gap-1 font-medium text-[#C86D3B] dark:text-[#F5B983]">
-                      <Music className="h-3.5 w-3.5 shrink-0" />
+                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#C86D3B] dark:text-[#F5B983]">
+                      <Music className="h-3 w-3 shrink-0" />
                       <span>{getAlarmSoundLabel(task.alarmSound)}</span>
                     </span>
                   )}
 
                   {totalSteps > 0 && (
-                    <span className="font-medium">
+                    <span className="text-[11px] font-medium">
                       {doneSteps}/{totalSteps} lépés
                       {nextStep && !task.done && !scheduledForFuture ? ` · ~${nextStep.minutes} perc` : ""}
                     </span>
@@ -2598,8 +3106,22 @@
                     className="flex min-h-[44px] items-center gap-2 rounded-xl bg-[#2D7A5E] px-4 py-2 text-sm font-semibold text-white transition-all hover:brightness-105 active:scale-[0.98] dark:bg-[#7FD4B0] dark:text-[#0E1C17]"
                   >
                     <Play className="h-4 w-4 shrink-0" />
-                    <span className="whitespace-nowrap">Csak EGY dolog</span>
+                    <span className="whitespace-nowrap">
+                      {isFeaturedHero ? "Fókusz indítása (CsakEgy)" : "Csak EGY dolog"}
+                    </span>
                   </button>
+
+                  {!isFeaturedHero && onSetAsHeroFocus && effectiveDueDate && (
+                    <button
+                      type="button"
+                      onClick={() => onSetAsHeroFocus(task.id)}
+                      title="Kiemelés a Ma nézet tetejére"
+                      className="flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#2D7A5E]/25 bg-[#2D7A5E]/8 px-3 py-2 text-xs font-semibold text-[#24634C] transition-colors hover:bg-[#2D7A5E]/15 dark:border-[#7FD4B0]/25 dark:bg-[#7FD4B0]/10 dark:text-[#7FD4B0] dark:hover:bg-[#7FD4B0]/20"
+                    >
+                      <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                      <span className="whitespace-nowrap">Kiemel</span>
+                    </button>
+                  )}
 
                   <button
                     type="button"
@@ -2619,7 +3141,7 @@
                 </>
               )}
 
-              {scheduledForFuture && onBringForwardToToday && (
+              {!task.done && (scheduledForFuture || !effectiveDueDate) && onBringForwardToToday && (
                 <button
                   type="button"
                   onClick={() => onBringForwardToToday(task.id)}
@@ -2667,19 +3189,30 @@
             {scheduleExpanded && !task.done && (
               <div className="mt-4 space-y-3 border-t border-black/6 pt-4 pl-1 dark:border-white/6">
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <label className="flex min-h-[42px] items-center gap-1.5 rounded-xl border border-black/8 bg-[#F4F5F2] px-3 py-1.5 text-xs font-semibold text-[#5A6660] dark:border-white/8 dark:bg-[#11151B] dark:text-[#9AA6B5]">
+                  <div className="flex min-h-[42px] items-center gap-1.5 rounded-xl border border-black/8 bg-[#F4F5F2] px-3 py-1.5 text-xs font-semibold text-[#5A6660] dark:border-white/8 dark:bg-[#11151B] dark:text-[#9AA6B5]">
                     <Calendar className="h-3.5 w-3.5 shrink-0 text-[#2D7A5E] dark:text-[#7FD4B0]" />
-                    <span className="whitespace-nowrap">Kezdőnap:</span>
+                    <span className="whitespace-nowrap">Dátum:</span>
                     <input
                       type="date"
                       value={startDate}
                       onChange={(e) => {
-                        if (e.target.value) onUpdateSchedule(task.id, { startDate: e.target.value });
+                        onUpdateSchedule(task.id, { startDate: e.target.value ? e.target.value : null });
                       }}
-                      aria-label="Kezdőnap kiválasztása"
+                      aria-label="Feladat dátumának kiválasztása"
                       className="font-mono-tabular cursor-pointer bg-transparent text-xs font-semibold text-[#1D2421] focus:outline-none dark:text-[#EDF1F5]"
                     />
-                  </label>
+                    {startDate && (
+                      <button
+                        type="button"
+                        onClick={() => onUpdateSchedule(task.id, { startDate: null })}
+                        title="Dátum törlése (Később / Összes)"
+                        aria-label="Dátum törlése"
+                        className="ml-0.5 flex h-6 w-6 items-center justify-center rounded-md hover:bg-black/10 dark:hover:bg-white/10"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
 
                   <div className="flex min-h-[42px] items-center gap-1 rounded-xl border border-black/8 bg-[#F4F5F2] px-3 py-1.5 text-xs font-semibold text-[#5A6660] dark:border-white/8 dark:bg-[#11151B] dark:text-[#9AA6B5]">
                     <Clock className="h-3.5 w-3.5 shrink-0 text-[#C86D3B] dark:text-[#F5B983]" />
@@ -2999,30 +3532,17 @@
                                   {task.title}
                                 </h3>
 
-                                <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[#5A6660] dark:text-[#9AA6B5]">
-                                  {task.category && <CategoryTag category={task.category} />}
-                                  {task.category && <span aria-hidden="true" className="opacity-40">•</span>}
-                                  <span className="inline-flex items-center gap-1 font-semibold text-[#2D7A5E] dark:text-[#7FD4B0]">
-                                    {recurrence !== "none" ? (
-                                      <>
-                                        <Repeat className="h-3.5 w-3.5 shrink-0 text-[#C86D3B] dark:text-[#F5B983]" />
-                                        <span>{formatRecurrenceRuleHu(task)}</span>
-                                      </>
-                                    ) : (
-                                      <span>Egyszeri</span>
-                                    )}
+                                <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-[#5A6660] dark:text-[#9AA6B5]">
+                                  <span className="inline-flex items-center gap-1 rounded-lg border border-sky-500/20 bg-sky-500/10 px-2 py-0.5 text-[11px] font-semibold leading-tight text-sky-700 dark:border-sky-400/20 dark:bg-sky-400/12 dark:text-sky-300">
+                                    {task.dueTime ? <Clock className="h-3 w-3 shrink-0" /> : <Calendar className="h-3 w-3 shrink-0" />}
+                                    <span className="font-mono-tabular whitespace-nowrap">{formatTaskDateBadgeLabel(dateKey, task.dueTime, todayKey)}</span>
                                   </span>
-
-                                  {dueTs !== null && task.dueTime && (
-                                    <>
-                                      <span aria-hidden="true" className="opacity-40">•</span>
-                                      <span className="inline-flex items-center gap-1 font-semibold text-[#C86D3B] dark:text-[#F5B983]">
-                                        <Clock className="h-3.5 w-3.5 shrink-0" />
-                                        <span className="font-mono-tabular">{task.dueTime}</span>
-                                        <span aria-hidden="true" className="opacity-60">·</span>
-                                        <span>{formatDueCountdownHu(dueTs, nowMs)}</span>
-                                      </span>
-                                    </>
+                                  {task.category && <CategoryTag category={task.category} />}
+                                  {recurrence !== "none" && (
+                                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#2D7A5E] dark:text-[#7FD4B0]">
+                                      <Repeat className="h-3 w-3 shrink-0 text-[#C86D3B] dark:text-[#F5B983]" />
+                                      <span>{formatRecurrenceRuleHu(task)}</span>
+                                    </span>
                                   )}
 
                                   {streakDisplay && (
@@ -3759,13 +4279,13 @@
                     void handleSubmit("task");
                   }
                 }}
-                rows={4}
-                placeholder="Pl.: Holnap délután 3-kor fogorvos, és utána vegyek tejet meg kenyeret..."
+                rows={5}
+                placeholder="Pl.: Holnap délelőtt fel kell hívnom anyát, be kell fizetni a villanyszámlát, venni kéne tejet meg kenyeret, ja és eszembe jutott egy jó ötlet a hétvégi kiránduláshoz..."
                 className="w-full resize-none rounded-2xl border border-black/10 bg-[#F4F5F2] p-4 text-base leading-relaxed text-[#1D2421] placeholder-[#5A6660]/70 focus:border-[#2D7A5E] focus:outline-none disabled:opacity-60 dark:border-white/10 dark:bg-[#11151B] dark:text-[#EDF1F5] dark:placeholder-[#9AA6B5]/60 dark:focus:border-[#7FD4B0]"
               />
 
               <p className="mt-2 text-xs text-[#5A6660] dark:text-[#9AA6B5]">
-                Ha több dolgot mondasz vagy írsz egyszerre, automatikusan szétbontjuk őket külön kártyákra, felismerjük az időpontot (pl. tegnap, holnap 14:00), és ami boltba való, a Bevásárlólistára kerül.
+                A Gemini AI automatikusan szétbontja a hosszabb vagy lediktált szöveget különálló, bekategorizált feladat kártyákra, ötletekre és bevásárlólistás tételekre (időpontokkal együtt).
               </p>
 
               {errorMsg && (
@@ -4014,7 +4534,7 @@
         const initialSeconds = Math.max(60, (target.suggestedMinutes || 5) * 60);
         const [totalSeconds, setTotalSeconds] = useState(initialSeconds);
         const [secondsLeft, setSecondsLeft] = useState(initialSeconds);
-        const [running, setRunning] = useState(false);
+        const [running, setRunning] = useState(() => Boolean(target.autoStart));
         const [elapsedTotalSec, setElapsedTotalSec] = useState(0);
         const [showCustomPicker, setShowCustomPicker] = useState(false);
         const [customMinutes, setCustomMinutes] = useState(() => String(Math.floor(initialSeconds / 60)));
@@ -4030,15 +4550,16 @@
 
         useEffect(() => {
           const next = Math.max(60, (target.suggestedMinutes || 5) * 60);
+          const shouldAutoStart = Boolean(target.autoStart);
           setTotalSeconds(next);
           setSecondsLeft(next);
           setCustomMinutes(String(Math.floor(next / 60)));
           setCustomSeconds("0");
           setShowCustomPicker(false);
-          setRunning(false);
+          endAtMsRef.current = shouldAutoStart ? Date.now() + next * 1000 : null;
+          lastTickAtMsRef.current = shouldAutoStart ? Date.now() : null;
+          setRunning(shouldAutoStart);
           setElapsedTotalSec(0);
-          endAtMsRef.current = null;
-          lastTickAtMsRef.current = null;
           finishedTriggeredRef.current = false;
         }, [target]);
 
@@ -4187,7 +4708,7 @@
                 className="flex min-h-[44px] items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-medium text-[#5A6660] transition-colors hover:bg-black/5 hover:text-[#1D2421] dark:text-[#9AA6B5] dark:hover:bg-white/10 dark:hover:text-[#EDF1F5]"
               >
                 <X className="h-4 w-4" />
-                <span>Kilépés</span>
+                <span>Vissza a naptárhoz</span>
               </button>
             </div>
 
@@ -4198,7 +4719,7 @@
                 </p>
               )}
 
-              <h1 className="font-display text-2xl font-extrabold leading-tight tracking-tight sm:text-4xl" style={{ textWrap: "balance" }}>
+              <h1 className="font-display text-3xl font-extrabold leading-tight tracking-tight sm:text-5xl" style={{ textWrap: "balance" }}>
                 {target.stepTitle}
               </h1>
 
@@ -4816,40 +5337,93 @@
       }
 
       // =========================================================================
-      // TaskEditModal
+      // TaskEditModal (Create & Edit Time-Blocking Event Modal)
       // =========================================================================
-      function TaskEditModal({ task, onClose, onSave, onPreviewAlarmSound }) {
+      function TaskEditModal({
+        task,
+        createDraft,
+        onClose,
+        onSave,
+        onCreate,
+        onDelete,
+        onToggleDone,
+        onSlipToBuffer,
+        onStartFocus,
+        onPreviewAlarmSound,
+      }) {
+        const isOpen = Boolean(task || createDraft);
+        const isCreating = Boolean(!task && createDraft);
+
         const [title, setTitle] = useState("");
-        const [category, setCategory] = useState("");
+        const [blockColor, setBlockColor] = useState("focus");
         const [reminderNote, setReminderNote] = useState("");
         const [startDate, setStartDate] = useState(() => toDateKey());
-        const [dueTime, setDueTime] = useState("");
+        const [dueTime, setDueTime] = useState("09:00");
+        const [durationMinutes, setDurationMinutes] = useState(30);
         const [recurrence, setRecurrence] = useState("none");
         const [intervalValue, setIntervalValue] = useState(2);
         const [intervalUnit, setIntervalUnit] = useState("days");
         const [selectedWeekdays, setSelectedWeekdays] = useState([1]);
         const [alarmSound, setAlarmSound] = useState("");
+        const [autoPrepBuffer, setAutoPrepBuffer] = useState(true);
+        const [notify60, setNotify60] = useState(true);
+        const [notify15, setNotify15] = useState(true);
 
         useEffect(() => {
-          if (!task) return;
-          const baseDate = task.startDate || toDateKey();
-          setTitle(task.title);
-          setCategory(task.category ?? "");
-          setReminderNote(task.reminderNote ?? "");
-          setStartDate(baseDate);
-          setDueTime(task.dueTime ?? "");
-          setRecurrence(task.recurrence ?? "none");
-          setIntervalValue(Math.max(1, Math.round(task.intervalValue ?? 2)));
-          setIntervalUnit(task.intervalUnit ?? "days");
-          setSelectedWeekdays(
-            task.selectedWeekdays && task.selectedWeekdays.length > 0
-              ? task.selectedWeekdays
-              : [getWeekdayFromDateKey(baseDate)],
-          );
-          setAlarmSound(task.alarmSound ?? "");
-        }, [task]);
+          if (task) {
+            const baseDate = task.startDate || toDateKey();
+            const inferredColor = inferBlockColor(task);
+            const offsets = Array.isArray(task.reminderOffsets) ? task.reminderOffsets : DEFAULT_REMINDER_OFFSETS;
+            setTitle(task.title);
+            setBlockColor(inferredColor);
+            setReminderNote(task.reminderNote ?? "");
+            setStartDate(baseDate);
+            setDueTime(task.dueTime ?? "09:00");
+            setDurationMinutes(Math.max(15, Math.round(task.durationMinutes ?? (inferredColor === "fixed" ? 60 : 30))));
+            setRecurrence(task.recurrence ?? "none");
+            setIntervalValue(Math.max(1, Math.round(task.intervalValue ?? 2)));
+            setIntervalUnit(task.intervalUnit ?? "days");
+            setSelectedWeekdays(
+              task.selectedWeekdays && task.selectedWeekdays.length > 0
+                ? task.selectedWeekdays
+                : [getWeekdayFromDateKey(baseDate || toDateKey())],
+            );
+            setAlarmSound(task.alarmSound ?? "");
+            setAutoPrepBuffer(false);
+            setNotify60(offsets.includes(60));
+            setNotify15(offsets.includes(15));
+          } else if (createDraft) {
+            const draftColor = createDraft.blockColor && VALID_BLOCK_COLORS.has(createDraft.blockColor)
+              ? createDraft.blockColor
+              : "focus";
+            setTitle("");
+            setBlockColor(draftColor);
+            setReminderNote("");
+            setStartDate(createDraft.startDate || toDateKey());
+            setDueTime(createDraft.dueTime || "09:00");
+            setDurationMinutes(createDraft.durationMinutes || (draftColor === "fixed" ? 60 : 30));
+            setRecurrence("none");
+            setIntervalValue(2);
+            setIntervalUnit("days");
+            setSelectedWeekdays([getWeekdayFromDateKey(createDraft.startDate || toDateKey())]);
+            setAlarmSound("");
+            setAutoPrepBuffer(draftColor === "fixed");
+            setNotify60(true);
+            setNotify15(true);
+          }
+        }, [task, createDraft]);
 
-        if (!task) return null;
+        if (!isOpen) return null;
+
+        const handleSelectColor = (nextColor) => {
+          setBlockColor(nextColor);
+          if (nextColor === "fixed") {
+            setAutoPrepBuffer(true);
+            if (isCreating && durationMinutes === 30) setDurationMinutes(60);
+          } else {
+            setAutoPrepBuffer(false);
+          }
+        };
 
         const handleToggleWeekday = (day) => {
           setSelectedWeekdays((prev) => {
@@ -4863,27 +5437,41 @@
           e.preventDefault();
           const trimmed = title.trim();
           if (!trimmed) return;
-          onSave(task.id, {
+          const colorMeta = BLOCK_COLOR_META[blockColor] || BLOCK_COLOR_META.focus;
+          const reminderOffsets = [
+            ...(notify60 ? [60] : []),
+            ...(notify15 ? [15] : []),
+          ];
+          const payload = {
             title: trimmed,
-            category: category || undefined,
+            category: task?.category || colorMeta.defaultCategory,
+            blockColor,
+            durationMinutes: Math.max(15, Math.min(360, Math.round(durationMinutes || 30))),
             reminderNote: reminderNote.trim() || undefined,
-            startDate: startDate || toDateKey(),
+            startDate: startDate ? startDate : toDateKey(),
             dueTime: dueTime.trim() || undefined,
             recurrence,
             intervalValue: recurrence === "custom_interval" ? intervalValue : undefined,
             intervalUnit: recurrence === "custom_interval" ? intervalUnit : undefined,
             selectedWeekdays: recurrence === "specific_days" ? selectedWeekdays : undefined,
             alarmSound: alarmSound || undefined,
-          });
+            reminderOffsets,
+            insertPrepBuffer: blockColor === "fixed" && autoPrepBuffer,
+          };
+          if (isCreating) {
+            onCreate?.(payload);
+          } else if (task) {
+            onSave(task.id, payload);
+          }
           onClose();
         };
 
         return (
           <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 backdrop-blur-xs sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="task-edit-title" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-            <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-black/10 bg-[#FFFFFF] p-5 pb-8 shadow-2xl sm:rounded-3xl sm:p-6 dark:border-white/10 dark:bg-[#1A2029]">
+            <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-black/10 bg-[#FFFFFF] p-5 pb-8 shadow-2xl sm:rounded-3xl sm:p-6 dark:border-white/10 dark:bg-[#1A2029]">
               <div className="mb-4 flex items-center justify-between gap-3">
                 <h2 id="task-edit-title" className="font-display text-lg font-extrabold text-[#1D2421] dark:text-[#EDF1F5]">
-                  Ütemezett feladat szerkesztése
+                  {isCreating ? "Új időblokk hozzáadása" : "Időblokk szerkesztése"}
                 </h2>
                 <button type="button" onClick={onClose} aria-label="Bezárás" className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-[#5A6660] transition-colors hover:bg-black/5 dark:text-[#9AA6B5] dark:hover:bg-white/10">
                   <X className="h-5 w-5" />
@@ -4893,23 +5481,72 @@
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div>
                   <label htmlFor="edit-task-title" className="mb-1.5 block text-xs font-semibold text-[#5A6660] dark:text-[#9AA6B5]">
-                    Feladat címe
+                    Teendő vagy program neve
                   </label>
                   <input
                     id="edit-task-title"
                     type="text"
                     required
+                    autoFocus
+                    placeholder="Pl. Fogorvos, Fókusz munka, Séta..."
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                     className="min-h-[48px] w-full rounded-xl border border-black/10 bg-[#F4F5F2] px-3.5 text-sm font-medium text-[#1D2421] focus:border-[#2D7A5E] focus:outline-none dark:border-white/10 dark:bg-[#11151B] dark:text-[#EDF1F5] dark:focus:border-[#7FD4B0]"
                   />
                 </div>
 
+                <div>
+                  <span className="mb-2 block text-xs font-semibold text-[#5A6660] dark:text-[#9AA6B5]">
+                    Színkód (4 pasztell kategória)
+                  </span>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {BLOCK_COLOR_OPTIONS.map((opt) => {
+                      const active = blockColor === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => handleSelectColor(opt.id)}
+                          aria-pressed={active}
+                          className={`flex items-start gap-2.5 rounded-xl border p-2.5 text-left transition-all ${
+                            active
+                              ? `${opt.blockClass} ring-2 ring-[#2D7A5E]/35 dark:ring-[#7FD4B0]/35`
+                              : "border-black/8 bg-[#F4F5F2] text-[#1D2421] hover:bg-black/[0.04] dark:border-white/8 dark:bg-[#11151B] dark:text-[#EDF1F5] dark:hover:bg-white/[0.04]"
+                          }`}
+                        >
+                          <span className={`mt-1 h-3.5 w-3.5 shrink-0 rounded-full ${opt.swatchClass}`} />
+                          <span className="min-w-0">
+                            <span className="block text-xs font-bold leading-tight">{opt.label}</span>
+                            <span className="mt-0.5 block text-[11px] opacity-80 leading-snug">{opt.description}</span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {blockColor === "fixed" && (
+                  <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-black/8 bg-[#F4F5F2] p-3 text-xs dark:border-white/8 dark:bg-[#11151B]">
+                    <input
+                      type="checkbox"
+                      checked={autoPrepBuffer}
+                      onChange={(e) => setAutoPrepBuffer(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 rounded accent-[#2D7A5E]"
+                    />
+                    <span className="text-[#1D2421] dark:text-[#EDF1F5]">
+                      <strong className="font-bold">Pufferidő (+30 perc szürke „Utazás / Készülődés” blokk)</strong>
+                      <span className="mt-0.5 block text-[11px] text-[#5A6660] dark:text-[#9AA6B5]">
+                        Automatikusan közvetlenül az esemény elé kerül az idővonalon.
+                      </span>
+                    </span>
+                  </label>
+                )}
+
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <label htmlFor="edit-task-date" className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-[#5A6660] dark:text-[#9AA6B5]">
                       <Calendar className="h-3.5 w-3.5 text-[#2D7A5E] dark:text-[#7FD4B0]" />
-                      <span>Kezdőnap</span>
+                      <span>Dátum</span>
                     </label>
                     <input
                       id="edit-task-date"
@@ -4923,45 +5560,68 @@
                   <div>
                     <label htmlFor="edit-task-time" className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-[#5A6660] dark:text-[#9AA6B5]">
                       <Clock className="h-3.5 w-3.5 text-[#C86D3B] dark:text-[#F5B983]" />
-                      <span>Időpont (opcionális)</span>
+                      <span>Kezdés időpontja</span>
                     </label>
-                    <div className="flex items-center gap-1.5">
-                      <input
-                        id="edit-task-time"
-                        type="time"
-                        value={dueTime}
-                        onChange={(e) => setDueTime(e.target.value)}
-                        className="font-mono-tabular min-h-[48px] w-full rounded-xl border border-black/10 bg-[#F4F5F2] px-3 text-sm font-semibold text-[#1D2421] focus:border-[#2D7A5E] focus:outline-none dark:border-white/10 dark:bg-[#11151B] dark:text-[#EDF1F5] dark:focus:border-[#7FD4B0]"
-                      />
-                      {dueTime && (
-                        <button
-                          type="button"
-                          onClick={() => setDueTime("")}
-                          aria-label="Időpont törlése"
-                          className="flex min-h-[48px] min-w-[44px] shrink-0 items-center justify-center rounded-xl border border-black/10 bg-[#F4F5F2] text-[#5A6660] hover:bg-black/5 dark:border-white/10 dark:bg-[#11151B] dark:text-[#9AA6B5]"
-                        >
-                          <X className="h-4 w-4" />
-                        </button>
-                      )}
-                    </div>
+                    <input
+                      id="edit-task-time"
+                      type="time"
+                      value={dueTime}
+                      onChange={(e) => setDueTime(e.target.value)}
+                      className="font-mono-tabular min-h-[48px] w-full rounded-xl border border-black/10 bg-[#F4F5F2] px-3 text-sm font-semibold text-[#1D2421] focus:border-[#2D7A5E] focus:outline-none dark:border-white/10 dark:bg-[#11151B] dark:text-[#EDF1F5] dark:focus:border-[#7FD4B0]"
+                    />
                   </div>
                 </div>
 
                 <div>
-                  <label htmlFor="edit-task-category" className="mb-1.5 block text-xs font-semibold text-[#5A6660] dark:text-[#9AA6B5]">
-                    Életterület
-                  </label>
-                  <select
-                    id="edit-task-category"
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value)}
-                    className="min-h-[48px] w-full rounded-xl border border-black/10 bg-[#F4F5F2] px-3 text-sm font-semibold text-[#1D2421] focus:border-[#2D7A5E] focus:outline-none dark:border-white/10 dark:bg-[#11151B] dark:text-[#EDF1F5] dark:focus:border-[#7FD4B0]"
-                  >
-                    <option value="">Nincs besorolva</option>
-                    {LIFE_CATEGORIES.map((cat) => (
-                      <option key={cat} value={cat}>{cat}</option>
-                    ))}
-                  </select>
+                  <span className="mb-1.5 block text-xs font-semibold text-[#5A6660] dark:text-[#9AA6B5]">
+                    Időtartam ({durationMinutes} perc)
+                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {[15, 30, 45, 60, 90, 120].map((mins) => {
+                      const active = durationMinutes === mins;
+                      return (
+                        <button
+                          key={mins}
+                          type="button"
+                          onClick={() => setDurationMinutes(mins)}
+                          className={`font-mono-tabular min-h-[38px] rounded-xl border px-3 text-xs font-bold transition-colors ${
+                            active
+                              ? "border-[#2D7A5E] bg-[#2D7A5E] text-white dark:border-[#7FD4B0] dark:bg-[#7FD4B0] dark:text-[#0E1C17]"
+                              : "border-black/10 bg-[#F4F5F2] text-[#5A6660] hover:text-[#1D2421] dark:border-white/10 dark:bg-[#11151B] dark:text-[#9AA6B5] dark:hover:text-[#EDF1F5]"
+                          }`}
+                        >
+                          {mins} p
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-black/8 bg-[#F4F5F2] p-3 dark:border-white/8 dark:bg-[#11151B]">
+                  <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-[#1D2421] dark:text-[#EDF1F5]">
+                    <Bell className="h-3.5 w-3.5 text-[#2D7A5E] dark:text-[#7FD4B0]" />
+                    <span>Értesítések (alapértelmezett)</span>
+                  </div>
+                  <div className="flex flex-wrap gap-3 text-xs">
+                    <label className="flex cursor-pointer items-center gap-1.5 font-medium text-[#5A6660] dark:text-[#9AA6B5]">
+                      <input
+                        type="checkbox"
+                        checked={notify60}
+                        onChange={(e) => setNotify60(e.target.checked)}
+                        className="h-4 w-4 rounded accent-[#2D7A5E]"
+                      />
+                      <span>60 perccel előtte</span>
+                    </label>
+                    <label className="flex cursor-pointer items-center gap-1.5 font-medium text-[#5A6660] dark:text-[#9AA6B5]">
+                      <input
+                        type="checkbox"
+                        checked={notify15}
+                        onChange={(e) => setNotify15(e.target.checked)}
+                        className="h-4 w-4 rounded accent-[#2D7A5E]"
+                      />
+                      <span>15 perccel előtte</span>
+                    </label>
+                  </div>
                 </div>
 
                 <div>
@@ -4973,40 +5633,12 @@
                     id="edit-task-recurrence"
                     value={recurrence}
                     onChange={(e) => setRecurrence(e.target.value)}
-                    className="min-h-[48px] w-full rounded-xl border border-black/10 bg-[#F4F5F2] px-3 text-sm font-semibold text-[#1D2421] focus:border-[#2D7A5E] focus:outline-none dark:border-white/10 dark:bg-[#11151B] dark:text-[#EDF1F5] dark:focus:border-[#7FD4B0]"
+                    className="min-h-[44px] w-full rounded-xl border border-black/10 bg-[#F4F5F2] px-3 text-sm font-semibold text-[#1D2421] focus:border-[#2D7A5E] focus:outline-none dark:border-white/10 dark:bg-[#11151B] dark:text-[#EDF1F5] dark:focus:border-[#7FD4B0]"
                   >
                     {RECURRENCE_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>{opt.label}</option>
                     ))}
                   </select>
-                </div>
-
-                <div>
-                  <label htmlFor="edit-task-sound" className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-[#5A6660] dark:text-[#9AA6B5]">
-                    <Music className="h-3.5 w-3.5 text-[#C86D3B] dark:text-[#F5B983]" />
-                    <span>Egyéni riasztási hang</span>
-                  </label>
-                  <div className="flex items-center gap-2">
-                    <select
-                      id="edit-task-sound"
-                      value={alarmSound}
-                      onChange={(e) => setAlarmSound(e.target.value)}
-                      className="min-h-[48px] flex-1 rounded-xl border border-black/10 bg-[#F4F5F2] px-3 text-sm font-semibold text-[#1D2421] focus:border-[#2D7A5E] focus:outline-none dark:border-white/10 dark:bg-[#11151B] dark:text-[#EDF1F5] dark:focus:border-[#7FD4B0]"
-                    >
-                      <option value="">Alapértelmezett globális hang</option>
-                      {ALARM_SOUND_OPTIONS.map((opt) => (
-                        <option key={opt.id} value={opt.id}>{opt.label}</option>
-                      ))}
-                    </select>
-                    <button
-                      type="button"
-                      onClick={() => onPreviewAlarmSound(alarmSound || undefined)}
-                      className="inline-flex min-h-[48px] shrink-0 items-center gap-1.5 rounded-xl border border-black/10 bg-[#F4F5F2] px-3.5 text-xs font-bold text-[#1D2421] transition-colors hover:bg-black/5 dark:border-white/10 dark:bg-[#11151B] dark:text-[#EDF1F5] dark:hover:bg-white/10"
-                    >
-                      <Volume2 className="h-4 w-4 text-[#C86D3B] dark:text-[#F5B983]" />
-                      <span>Hangpróba</span>
-                    </button>
-                  </div>
                 </div>
 
                 {recurrence === "custom_interval" && (
@@ -5056,7 +5688,7 @@
 
                 <div>
                   <label htmlFor="edit-task-note" className="mb-1.5 block text-xs font-semibold text-[#5A6660] dark:text-[#9AA6B5]">
-                    Megjegyzés / emlékeztető (opcionális)
+                    Megjegyzés (opcionális)
                   </label>
                   <textarea
                     id="edit-task-note"
@@ -5068,7 +5700,44 @@
                   />
                 </div>
 
-                <div className="flex gap-2.5 pt-2">
+                {!isCreating && task && (
+                  <div className="flex flex-wrap items-center gap-2 border-t border-black/8 pt-3 dark:border-white/8">
+                    <button
+                      type="button"
+                      onClick={() => { onStartFocus?.(task); onClose(); }}
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#2D7A5E]/12 px-3 text-xs font-bold text-[#2D7A5E] hover:bg-[#2D7A5E]/20 dark:bg-[#7FD4B0]/14 dark:text-[#7FD4B0]"
+                    >
+                      <Play className="h-3.5 w-3.5" />
+                      <span>Fókusz</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { onSlipToBuffer?.(task.id); onClose(); }}
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-black/10 bg-[#F4F5F2] px-3 text-xs font-semibold text-[#1D2421] hover:bg-black/5 dark:border-white/10 dark:bg-[#11151B] dark:text-[#EDF1F5]"
+                    >
+                      <CornerDownRight className="h-3.5 w-3.5" />
+                      <span>Csúsztatás (20:00)</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { onToggleDone?.(task.id); onClose(); }}
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-black/10 bg-[#F4F5F2] px-3 text-xs font-semibold text-[#1D2421] hover:bg-black/5 dark:border-white/10 dark:bg-[#11151B] dark:text-[#EDF1F5]"
+                    >
+                      <Check className="h-3.5 w-3.5" />
+                      <span>{task.done ? "Visszaállítás" : "Kész"}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { onDelete?.(task.id); onClose(); }}
+                      className="ml-auto inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-3 text-xs font-semibold text-red-600 hover:bg-red-500/10 dark:text-red-400"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span>Törlés</span>
+                    </button>
+                  </div>
+                )}
+
+                <div className="flex gap-2.5 pt-1">
                   <button
                     type="button"
                     onClick={onClose}
@@ -5080,12 +5749,384 @@
                     type="submit"
                     className="min-h-[48px] flex-1 rounded-xl bg-[#2D7A5E] px-4 text-sm font-bold text-white transition-all hover:brightness-105 dark:bg-[#7FD4B0] dark:text-[#0E1C17]"
                   >
-                    Mentés
+                    {isCreating ? "Létrehozás" : "Mentés"}
                   </button>
                 </div>
               </form>
             </div>
           </div>
+        );
+      }
+
+      // =========================================================================
+      // TimeBlockingCalendarView (Vertical 06:00–23:00 Timeline, 1-day & 3-day)
+      // =========================================================================
+      function TimeBlockingCalendarView({
+        tasks,
+        todayKey,
+        nowMs,
+        viewMode,
+        onChangeViewMode,
+        onStartSingleFocus,
+        onOpenCreateBlock,
+        onEditBlock,
+        onToggleTaskDone,
+        onSlipTaskToBuffer,
+      }) {
+        const scrollRef = useRef(null);
+        const didInitialScrollRef = useRef(false);
+
+        const dayColumns = useMemo(() => {
+          const count = viewMode === "3day" ? 3 : 1;
+          return Array.from({ length: count }, (_, idx) => {
+            const dateKey = addDaysToDateKey(todayKey, idx);
+            const wd = getWeekdayFromDateKey(dateKey);
+            const shortWd = WEEKDAY_SHORT_NAMES[wd] || "";
+            const dayNum = parseDateKey(dateKey).getDate();
+            const label = idx === 0 ? `Ma · ${shortWd} ${dayNum}` : idx === 1 ? `Holnap · ${shortWd} ${dayNum}` : `Holnapután · ${shortWd} ${dayNum}`;
+            return { dateKey, label, isToday: idx === 0 };
+          });
+        }, [todayKey, viewMode]);
+
+        const nowDate = new Date(nowMs);
+        const nowMinutes = nowDate.getHours() * 60 + nowDate.getMinutes();
+        const nowHHMM = `${String(nowDate.getHours()).padStart(2, "0")}:${String(nowDate.getMinutes()).padStart(2, "0")}`;
+        const minTimelineMins = TIMELINE_START_HOUR * 60;
+        const maxTimelineMins = (TIMELINE_END_HOUR + 1) * 60;
+        const showNowLine = nowMinutes >= minTimelineMins && nowMinutes <= maxTimelineMins;
+        const nowTopPx = ((Math.min(maxTimelineMins, Math.max(minTimelineMins, nowMinutes)) - minTimelineMins) / 60) * TIMELINE_HOUR_HEIGHT;
+
+        useEffect(() => {
+          const container = scrollRef.current;
+          if (!container || didInitialScrollRef.current) return;
+          didInitialScrollRef.current = true;
+          const targetScroll = Math.max(0, nowTopPx - container.clientHeight * 0.42);
+          container.scrollTop = targetScroll;
+        }, [nowTopPx]);
+
+        const hourSlots = useMemo(
+          () => Array.from({ length: TIMELINE_HOUR_COUNT }, (_, i) => TIMELINE_START_HOUR + i),
+          [],
+        );
+
+        const untimedTodayTasks = useMemo(
+          () => tasks.filter((t) => !t.done && !t.dueTime && (doesTaskOccurOnDate(t, todayKey, todayKey) || isTaskDueTodayOrOverdue(t, todayKey) || isTaskUnscheduled(t, todayKey))),
+          [tasks, todayKey],
+        );
+
+        const totalGridHeight = TIMELINE_HOUR_COUNT * TIMELINE_HOUR_HEIGHT;
+        const slipTopPx = ((20 * 60 - minTimelineMins) / 60) * TIMELINE_HOUR_HEIGHT;
+        const slipHeightPx = TIMELINE_HOUR_HEIGHT;
+
+        return (
+          <section aria-label="Naptár idővonal" className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div
+                role="tablist"
+                aria-label="Naptár nézet"
+                className="inline-flex items-center gap-1 rounded-2xl border border-black/8 bg-black/[0.04] p-1 dark:border-white/8 dark:bg-white/[0.04]"
+              >
+                {[
+                  { id: "1day", label: "1 nap (Ma)" },
+                  { id: "3day", label: "3 nap" },
+                ].map((opt) => {
+                  const active = viewMode === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => onChangeViewMode(opt.id)}
+                      className={`min-h-[40px] rounded-xl px-3.5 py-1.5 text-xs font-bold whitespace-nowrap transition-all sm:text-sm ${
+                        active
+                          ? "bg-[#FFFFFF] text-[#1D2421] shadow-sm dark:bg-[#1A2029] dark:text-[#EDF1F5]"
+                          : "text-[#5A6660] hover:text-[#1D2421] dark:text-[#9AA6B5] dark:hover:text-[#EDF1F5]"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={onStartSingleFocus}
+                  className="flex min-h-[44px] items-center justify-center gap-2 rounded-2xl bg-[#2D7A5E] px-4 py-2 text-xs font-bold text-white transition-all hover:brightness-105 active:scale-[0.98] sm:px-5 sm:text-sm dark:bg-[#7FD4B0] dark:text-[#0E1C17]"
+                >
+                  <Play className="h-4 w-4 shrink-0" />
+                  <span className="whitespace-nowrap">Csak EGY dolog mód</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => onOpenCreateBlock(todayKey, formatMinutesToHHMM(Math.max(minTimelineMins, Math.min(22 * 60, Math.ceil(nowMinutes / 30) * 30))))}
+                  className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl border border-black/10 bg-[#FFFFFF] px-3.5 py-2 text-xs font-bold text-[#1D2421] transition-colors hover:bg-black/5 active:scale-[0.98] sm:text-sm dark:border-white/10 dark:bg-[#1A2029] dark:text-[#EDF1F5] dark:hover:bg-white/10"
+                >
+                  <Plus className="h-4 w-4 shrink-0" />
+                  <span className="whitespace-nowrap">Új időblokk</span>
+                </button>
+              </div>
+            </div>
+
+            {untimedTodayTasks.length > 0 && (
+              <div className="flex items-center gap-2 overflow-x-auto rounded-2xl border border-black/8 bg-[#FFFFFF] px-3.5 py-2.5 dark:border-white/8 dark:bg-[#1A2029]">
+                <span className="shrink-0 text-xs font-semibold text-[#5A6660] dark:text-[#9AA6B5]">
+                  Időpontra vár ({untimedTodayTasks.length}):
+                </span>
+                {untimedTodayTasks.map((t) => (
+                  <div key={t.id} className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-black/8 bg-[#F4F5F2] pl-2.5 pr-1 py-1 text-xs font-semibold text-[#1D2421] dark:border-white/8 dark:bg-[#11151B] dark:text-[#EDF1F5]">
+                    <button
+                      type="button"
+                      onClick={() => onEditBlock(t)}
+                      className="max-w-[160px] truncate hover:underline"
+                      title="Időpont beállítása az idővonalon"
+                    >
+                      {t.title}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onSlipTaskToBuffer(t.id, todayKey)}
+                      title="Csúsztatás 20:00–21:00 közé"
+                      className="flex h-6 w-6 items-center justify-center rounded-lg text-[#5A6660] hover:bg-black/8 hover:text-[#1D2421] dark:text-[#9AA6B5] dark:hover:bg-white/10"
+                    >
+                      <CornerDownRight className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="overflow-hidden rounded-2xl border border-black/8 bg-[#FFFFFF] dark:border-white/8 dark:bg-[#1A2029]">
+              <div
+                ref={scrollRef}
+                className="relative h-[66vh] min-h-[480px] max-h-[780px] overflow-x-auto overflow-y-auto"
+              >
+                <div className={viewMode === "3day" ? "min-w-[540px]" : "w-full"}>
+                  {/* Sticky Day Headers */}
+                  <div className="sticky top-0 z-20 flex border-b border-black/8 bg-[#FFFFFF]/95 backdrop-blur-sm dark:border-white/8 dark:bg-[#1A2029]/95">
+                    <div className="w-14 shrink-0 border-r border-black/6 py-3 text-center sm:w-16 dark:border-white/6">
+                      <Clock className="mx-auto h-4 w-4 text-[#5A6660] dark:text-[#9AA6B5]" />
+                    </div>
+                    <div className={`grid flex-1 ${viewMode === "3day" ? "grid-cols-3" : "grid-cols-1"}`}>
+                      {dayColumns.map((col) => (
+                        <div
+                          key={col.dateKey}
+                          className={`border-r border-black/6 px-3 py-2.5 text-xs font-bold last:border-r-0 sm:text-sm dark:border-white/6 ${
+                            col.isToday
+                              ? "text-[#2D7A5E] dark:text-[#7FD4B0]"
+                              : "text-[#5A6660] dark:text-[#9AA6B5]"
+                          }`}
+                        >
+                          <span className="font-mono-tabular whitespace-nowrap">{col.label}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Hourly Timeline Body */}
+                  <div className="relative flex" style={{ height: `${totalGridHeight}px` }}>
+                    {/* Left Hour Gutter */}
+                    <div
+                      className="sticky left-0 z-10 w-14 shrink-0 border-r border-black/6 bg-[#FFFFFF]/95 sm:w-16 dark:border-white/6 dark:bg-[#1A2029]/95"
+                      style={{ height: `${totalGridHeight}px` }}
+                    >
+                      {hourSlots.map((hour, idx) => (
+                        <div
+                          key={hour}
+                          className="relative"
+                          style={{ height: `${TIMELINE_HOUR_HEIGHT}px` }}
+                        >
+                          <span
+                            className={`font-mono-tabular block pr-2 text-right text-[11px] font-semibold text-[#5A6660] dark:text-[#9AA6B5] ${
+                              idx === 0 ? "pt-1" : "-translate-y-2"
+                            }`}
+                          >
+                            {String(hour).padStart(2, "0")}:00
+                          </span>
+                        </div>
+                      ))}
+
+                      {showNowLine && (
+                        <div
+                          className="pointer-events-none absolute right-1 z-20 -translate-y-1/2 rounded-md bg-[#E0533C] px-1.5 py-0.5 text-[10px] font-bold text-white shadow-xs dark:bg-[#FF7B66] dark:text-[#1F0B07]"
+                          style={{ top: `${nowTopPx}px` }}
+                        >
+                          <span className="font-mono-tabular">{nowHHMM}</span>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Day Columns */}
+                    <div className={`relative grid flex-1 ${viewMode === "3day" ? "grid-cols-3" : "grid-cols-1"}`}>
+                      {dayColumns.map((col) => {
+                        const dayEvents = tasks.filter(
+                          (t) =>
+                            Boolean(t.dueTime) &&
+                            (col.isToday
+                              ? doesTaskOccurOnDate(t, col.dateKey, todayKey) || isTaskCarriedOver(t, todayKey)
+                              : doesTaskOccurOnDate(t, col.dateKey, todayKey)),
+                        );
+                        const packed = packTimelineDayEvents(dayEvents);
+
+                        return (
+                          <div
+                            key={col.dateKey}
+                            className="relative border-r border-black/6 last:border-r-0 dark:border-white/6"
+                            style={{ height: `${totalGridHeight}px` }}
+                          >
+                            {/* Clickable Empty Hour Grid Slots */}
+                            {hourSlots.map((hour) => {
+                              const hhmm = `${String(hour).padStart(2, "0")}:00`;
+                              return (
+                                <button
+                                  key={hour}
+                                  type="button"
+                                  onClick={() => onOpenCreateBlock(col.dateKey, hhmm)}
+                                  aria-label={`Új blokk: ${col.label} ${hhmm}`}
+                                  className="group relative block w-full border-b border-black/[0.06] text-left transition-colors hover:bg-[#2D7A5E]/[0.03] dark:border-white/[0.06] dark:hover:bg-[#7FD4B0]/[0.04]"
+                                  style={{ height: `${TIMELINE_HOUR_HEIGHT}px` }}
+                                >
+                                  <div className="pointer-events-none absolute inset-x-0 top-1/2 border-t border-black/[0.03] dark:border-white/[0.03]" />
+                                  <span className="pointer-events-none absolute right-2 top-1.5 hidden text-[11px] font-semibold text-[#2D7A5E]/70 group-hover:inline dark:text-[#7FD4B0]/70">
+                                    + {hhmm}
+                                  </span>
+                                </button>
+                              );
+                            })}
+
+                            {/* 20:00–21:00 Dashed Slip Buffer */}
+                            <div
+                              className="pointer-events-none absolute right-1.5 left-1.5 z-[1] flex items-start justify-between rounded-xl border-2 border-dashed border-[#5A6660]/30 bg-black/[0.02] px-2.5 py-1.5 dark:border-[#9AA6B5]/30 dark:bg-white/[0.02]"
+                              style={{ top: `${slipTopPx}px`, height: `${slipHeightPx}px` }}
+                            >
+                              <span className="text-[11px] font-bold text-[#5A6660] dark:text-[#9AA6B5]">
+                                Bármi, ami csúszott
+                              </span>
+                              <span className="font-mono-tabular text-[10px] font-semibold text-[#5A6660]/80 dark:text-[#9AA6B5]/80">
+                                20:00–21:00
+                              </span>
+                            </div>
+
+                            {/* Scheduled Proportional Event Blocks */}
+                            {packed.map(({ task, start, end, colIndex, colCount }) => {
+                              const colorId = inferBlockColor(task);
+                              const colorMeta = BLOCK_COLOR_META[colorId] || BLOCK_COLOR_META.focus;
+                              const topPx = ((start - minTimelineMins) / 60) * TIMELINE_HOUR_HEIGHT;
+                              const heightPx = Math.max(26, ((end - start) / 60) * TIMELINE_HOUR_HEIGHT);
+                              const widthPct = 100 / colCount;
+                              const leftPct = colIndex * widthPct;
+                              const isCompact = heightPx < 54;
+                              const timeRange = formatTimeRangeHu(task.dueTime, task.durationMinutes || 30);
+
+                              return (
+                                <div
+                                  key={`${col.dateKey}-${task.id}`}
+                                  role="button"
+                                  tabIndex={0}
+                                  onClick={(e) => { e.stopPropagation(); onEditBlock(task); }}
+                                  onKeyDown={(e) => {
+                                    if (e.key === "Enter" || e.key === " ") {
+                                      e.preventDefault();
+                                      e.stopPropagation();
+                                      onEditBlock(task);
+                                    }
+                                  }}
+                                  style={{
+                                    top: `${topPx + 1}px`,
+                                    height: `${heightPx - 2}px`,
+                                    left: `calc(${leftPct}% + 5px)`,
+                                    width: `calc(${widthPct}% - 10px)`,
+                                  }}
+                                  className={`absolute z-10 flex cursor-pointer flex-col justify-between overflow-hidden rounded-xl border px-2.5 py-1.5 shadow-xs transition-all hover:brightness-[0.98] focus-visible:outline-2 focus-visible:outline-[#2D7A5E] ${
+                                    task.done ? colorMeta.doneClass : colorMeta.blockClass
+                                  }`}
+                                >
+                                  <div className="flex items-start justify-between gap-1.5 min-w-0">
+                                    <div className="flex min-w-0 flex-1 items-start gap-1.5">
+                                      <button
+                                        type="button"
+                                        onClick={(e) => { e.stopPropagation(); onToggleTaskDone(task.id); }}
+                                        aria-label={task.done ? "Visszaállítás" : "Készre jelölés"}
+                                        className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors ${
+                                          task.done
+                                            ? "border-current bg-current/20"
+                                            : "border-current/45 bg-white/50 hover:border-current dark:bg-black/20"
+                                        }`}
+                                      >
+                                        {task.done && <Check className="h-3 w-3 stroke-[3]" />}
+                                      </button>
+
+                                      <div className="min-w-0 flex-1">
+                                        {isCompact ? (
+                                          <p className={`truncate text-xs font-bold leading-tight ${task.done ? "line-through" : ""}`}>
+                                            <span className="font-mono-tabular mr-1.5 text-[11px] opacity-80">{task.dueTime}</span>
+                                            {task.title}
+                                          </p>
+                                        ) : (
+                                          <>
+                                            <p className="font-mono-tabular text-[11px] font-bold leading-tight opacity-85">
+                                              {timeRange}
+                                            </p>
+                                            <p className={`mt-0.5 line-clamp-2 text-xs font-extrabold leading-snug sm:text-sm ${task.done ? "line-through" : ""}`}>
+                                              {task.title}
+                                            </p>
+                                          </>
+                                        )}
+                                      </div>
+                                    </div>
+
+                                    {!task.done && (
+                                      <button
+                                        type="button"
+                                        onClick={(e) => { e.stopPropagation(); onSlipTaskToBuffer(task.id, col.dateKey); }}
+                                        aria-label="Csúsztatás 20:00–21:00 közé"
+                                        title="Csúsztatás (20:00–21:00)"
+                                        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-white/55 text-current opacity-85 transition-colors hover:bg-white/90 hover:opacity-100 dark:bg-black/25 dark:hover:bg-black/45"
+                                      >
+                                        <CornerDownRight className="h-3.5 w-3.5" />
+                                      </button>
+                                    )}
+                                  </div>
+
+                                  {!isCompact && heightPx >= 68 && (
+                                    <div className="mt-1 flex items-center justify-between gap-2 text-[10px] font-semibold opacity-80">
+                                      <span className="truncate">
+                                        {task.isPrepBuffer && task.reminderNote ? `→ ${task.reminderNote}` : colorMeta.label}
+                                      </span>
+                                      <span className="font-mono-tabular inline-flex shrink-0 items-center gap-1">
+                                        <Bell className="h-2.5 w-2.5" />
+                                        60p · 15p
+                                      </span>
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })}
+
+                            {/* Vivid Horizontal Current Time Line */}
+                            {col.isToday && showNowLine && (
+                              <div
+                                aria-hidden="true"
+                                className="pointer-events-none absolute right-0 left-0 z-20"
+                                style={{ top: `${nowTopPx}px` }}
+                              >
+                                <div className="relative h-[2px] w-full bg-[#E0533C] dark:bg-[#FF7B66]">
+                                  <span className="absolute -left-1 -top-[3px] h-2 w-2 rounded-full bg-[#E0533C] dark:bg-[#FF7B66]" />
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
         );
       }
 
@@ -5099,8 +6140,8 @@
           {
             icon: Lightbulb,
             accent: "bg-[#F5B983]/20 text-[#C86D3B] dark:text-[#F5B983]",
-            title: "Agyleeresztő – Ne tartsd a fejedben!",
-            text: "Nyomd meg a jobb alsó gombot, diktálj magyarul vagy gépelj be mindent ömlesztve (pl. „Holnap 15:00 fogorvos, vegyek tejet, és válaszoljak Annának”). Szétbontom külön feladatokra, a tejet a Bevásárlólistára teszem, a dátumot pedig beütemezem.",
+            title: "Agyleeresztő (+ Ötlet) – Ne tartsd a fejedben!",
+            text: "Nyomd meg felül a narancssárga + Ötlet gombot, diktálj magyarul vagy gépelj be mindent ömlesztve. Szétbontom külön feladatokra, a tejet a Bevásárlólistára teszem, a dátumot pedig beütemezem.",
           },
           {
             icon: Play,
@@ -5776,11 +6817,16 @@
         const [rescueMeals, setRescueMeals] = useState(() => loadRescueMeals());
         const [shoppingItems, setShoppingItems] = useState(() => loadShoppingItems());
 
-        const [activeTab, setActiveTab] = useState("tasks");
+        const [activeTab, setActiveTab] = useState("calendar");
+        const [calendarViewMode, setCalendarViewMode] = useState("1day");
+        const [calendarWeekOffset, setCalendarWeekOffset] = useState(0);
+        const [selectedDateKey, setSelectedDateKey] = useState(() => getTodayKey());
+        const [heroTaskId, setHeroTaskId] = useState(null);
         const [categoryFilter, setCategoryFilter] = useState("all");
         const [newTaskTitle, setNewTaskTitle] = useState("");
         const [soundEnabled, setSoundEnabled] = useState(true);
         const [completedExpanded, setCompletedExpanded] = useState(false);
+        const [datelessExpanded, setDatelessExpanded] = useState(false);
 
         const [brainDumpOpen, setBrainDumpOpen] = useState(false);
         const [photoChaosOpen, setPhotoChaosOpen] = useState(false);
@@ -5791,6 +6837,7 @@
         const focusAdvanceTimeoutRef = useRef(null);
         const [isFocusTimerRunning, setIsFocusTimerRunning] = useState(false);
         const [editingTaskId, setEditingTaskId] = useState(null);
+        const [createBlockDraft, setCreateBlockDraft] = useState(null);
         const [settingsOpen, setSettingsOpen] = useState(false);
         const [helpOpen, setHelpOpen] = useState(false);
         const [wrapUpOpen, setWrapUpOpen] = useState(false);
@@ -5807,6 +6854,7 @@
         const wakeLockSentinelRef = useRef(null);
         const nextNudgeAtRef = useRef(null);
         const lastDueRingByTaskRef = useRef({});
+        const firedPreRemindersRef = useRef({});
         const nagSettingsRef = useRef(nagSettings);
         const activeAlarmRef = useRef(activeAlarm);
         const isFocusTimerRunningRef = useRef(isFocusTimerRunning);
@@ -5870,6 +6918,7 @@
             if (prevDay !== current) {
               todayKeyRef.current = current;
               setTodayKey(current);
+              setSelectedDateKey((prev) => (prev === prevDay ? current : prev));
               setDayClosedDateKey(null);
               setProgress((p) =>
                 p.dateKey === current
@@ -5895,7 +6944,7 @@
         }, []);
 
         const editingTask = useMemo(() => tasks.find((t) => t.id === editingTaskId) ?? null, [tasks, editingTaskId]);
-        const activeTasks = useMemo(() => tasks.filter((t) => !t.done && !isTaskScheduledForFuture(t, todayKey)), [tasks, todayKey]);
+        const activeTasks = useMemo(() => tasks.filter((t) => isTaskDueTodayOrOverdue(t, todayKey)), [tasks, todayKey]);
         const scheduledTasks = useMemo(() => tasks.filter((t) => isTaskScheduledForFuture(t, todayKey)), [tasks, todayKey]);
         const completedTasks = useMemo(() => tasks.filter((t) => t.done), [tasks]);
         const todayCompletions = useMemo(() => history.filter((entry) => entry.dateKey === todayKey), [history, todayKey]);
@@ -5915,6 +6964,91 @@
         const filteredIdeas = useMemo(
           () => (categoryFilter === "all" ? ideas : ideas.filter((i) => i.category === categoryFilter)),
           [ideas, categoryFilter],
+        );
+
+        const displayedWeekAnchor = useMemo(
+          () => addDaysToDateKey(todayKey, calendarWeekOffset * 7),
+          [todayKey, calendarWeekOffset],
+        );
+        const displayedWeekBounds = useMemo(
+          () => getCurrentWeekBounds(displayedWeekAnchor),
+          [displayedWeekAnchor],
+        );
+        const calendarMonthLabel = useMemo(
+          () => formatCalendarMonthTitleHu(displayedWeekBounds.weekDays),
+          [displayedWeekBounds.weekDays],
+        );
+        const categoryScopedOpenTasks = useMemo(
+          () => tasks.filter((t) => !t.done && (categoryFilter === "all" || t.category === categoryFilter)),
+          [tasks, categoryFilter],
+        );
+        const calendarWeekDays = useMemo(
+          () =>
+            displayedWeekBounds.weekDays.map((dateKey) => {
+              const wd = getWeekdayFromDateKey(dateKey);
+              const dayTasks = categoryScopedOpenTasks.filter((t) => doesTaskOccurOnDate(t, dateKey, todayKey));
+              return {
+                dateKey,
+                shortLabel: WEEKDAY_SHORT_NAMES[wd] || "",
+                fullLabel: WEEKDAY_FULL_NAMES[wd] || "",
+                dayNumber: parseDateKey(dateKey).getDate(),
+                dotCount: Math.min(3, dayTasks.length),
+                totalCount: dayTasks.length,
+                isToday: dateKey === todayKey,
+                isPast: dateKey < todayKey,
+                isSelected: dateKey === selectedDateKey,
+              };
+            }),
+          [displayedWeekBounds.weekDays, categoryScopedOpenTasks, todayKey, selectedDateKey],
+        );
+
+        const isViewingToday = selectedDateKey === todayKey;
+        const selectedDayRawTasks = useMemo(
+          () => tasks.filter((t) => doesTaskOccurOnDate(t, selectedDateKey, todayKey)),
+          [tasks, selectedDateKey, todayKey],
+        );
+        const selectedDayTasks = useMemo(() => {
+          const matching = categoryScopedOpenTasks.filter((t) => doesTaskOccurOnDate(t, selectedDateKey, todayKey));
+          return [...matching].sort((a, b) => (a.dueTime || "99:99").localeCompare(b.dueTime || "99:99"));
+        }, [categoryScopedOpenTasks, selectedDateKey, todayKey]);
+
+        const overdueTasks = useMemo(() => {
+          if (!isViewingToday) return [];
+          return filteredActiveTasks.filter((t) => isTaskCarriedOver(t, todayKey));
+        }, [isViewingToday, filteredActiveTasks, todayKey]);
+
+        const featuredTodayTask = useMemo(() => {
+          if (!isViewingToday) return null;
+          const todayPool = selectedDayTasks.length > 0 ? selectedDayTasks : overdueTasks;
+          if (todayPool.length === 0) return null;
+          if (heroTaskId) {
+            const pinned = todayPool.find((t) => t.id === heroTaskId) || overdueTasks.find((t) => t.id === heroTaskId);
+            if (pinned) return pinned;
+          }
+          const timedCandidates = todayPool
+            .filter((t) => Boolean(t.dueTime))
+            .sort((a, b) => {
+              const da = getEffectiveDueDate(a, todayKey) || todayKey;
+              const db = getEffectiveDueDate(b, todayKey) || todayKey;
+              if (da !== db) return da.localeCompare(db);
+              return (a.dueTime || "99:99").localeCompare(b.dueTime || "99:99");
+            });
+          return timedCandidates[0] ?? todayPool[0];
+        }, [isViewingToday, selectedDayTasks, overdueTasks, heroTaskId, todayKey]);
+
+        const otherTodayTasks = useMemo(
+          () => (featuredTodayTask ? selectedDayTasks.filter((t) => t.id !== featuredTodayTask.id) : selectedDayTasks),
+          [selectedDayTasks, featuredTodayTask],
+        );
+
+        const remainingOverdueTasks = useMemo(
+          () => (featuredTodayTask ? overdueTasks.filter((t) => t.id !== featuredTodayTask.id) : overdueTasks),
+          [overdueTasks, featuredTodayTask],
+        );
+
+        const datelessTasks = useMemo(
+          () => categoryScopedOpenTasks.filter((t) => isTaskUnscheduled(t, todayKey)),
+          [categoryScopedOpenTasks, todayKey],
         );
 
         const hasOpenActiveTasks = activeTasks.length > 0;
@@ -6008,6 +7142,32 @@
             const currentFilteredActive = filteredActiveTasksRef.current;
             const quietNow = isWithinQuietHours(currentNag.quietHours, systemNow);
             setIsQuietHoursActive((prev) => (prev === quietNow ? prev : quietNow));
+
+            // Előzetes értesítések (60 perccel és 15 perccel az esemény előtt)
+            for (const task of currentTasks) {
+              if (task.done || !task.dueTime) continue;
+              const dueTs = getTaskDueTimestampMs(task, currentTodayKey);
+              if (dueTs === null || now >= dueTs) continue;
+              const offsets = Array.isArray(task.reminderOffsets) && task.reminderOffsets.length > 0
+                ? task.reminderOffsets
+                : DEFAULT_REMINDER_OFFSETS;
+              const sortedOffsets = [...offsets].sort((a, b) => b - a);
+              for (let i = 0; i < sortedOffsets.length; i++) {
+                const offsetMin = sortedOffsets[i];
+                const lowerOffsetMin = i + 1 < sortedOffsets.length ? sortedOffsets[i + 1] : 0;
+                const windowStart = dueTs - offsetMin * 60_000;
+                const windowEnd = dueTs - lowerOffsetMin * 60_000;
+                if (now >= windowStart && now < windowEnd) {
+                  const remKey = `${task.id}:${dueTs}:${offsetMin}`;
+                  if (!firedPreRemindersRef.current[remKey]) {
+                    firedPreRemindersRef.current[remKey] = true;
+                    sendPreEventNotification(task, offsetMin);
+                    playSoftChime();
+                    setIdeaToast(`Emlékeztető (${offsetMin} perc múlva): ${task.title}`);
+                  }
+                }
+              }
+            }
 
             const dueCandidates = currentTasks
               .filter((task) => !task.done && Boolean(task.dueTime))
@@ -6134,7 +7294,7 @@
             steps: [],
             expanded: false,
             isCategorizing: true,
-            startDate: getTodayKey(),
+            startDate: selectedDateKey || getTodayKey(),
             recurrence: "none",
           };
           setTasks((prev) => [created, ...prev]);
@@ -6202,19 +7362,24 @@
           unlockAudio();
           if (update.dueTime) void requestNotificationPermission();
           const currentToday = getTodayKey();
-          let movedToFutureDue = null;
+          let movedNotice = null;
 
           setTasks((prev) =>
             prev.map((t) => {
               if (t.id !== taskId) return t;
-              const nextStartDate = update.startDate ?? t.startDate ?? currentToday;
+              const nextStartDate =
+                update.startDate === null
+                  ? undefined
+                  : update.startDate !== undefined
+                    ? update.startDate
+                    : t.startDate;
               const nextDueTime = update.dueTime === null ? undefined : (update.dueTime ?? t.dueTime);
               const nextRecurrence = update.recurrence ?? t.recurrence ?? "none";
               const nextIntervalValue = update.intervalValue ?? t.intervalValue ?? (nextRecurrence === "custom_interval" ? 2 : undefined);
               const nextIntervalUnit = update.intervalUnit ?? t.intervalUnit ?? (nextRecurrence === "custom_interval" ? "days" : undefined);
               let nextWeekdays = update.selectedWeekdays ?? t.selectedWeekdays;
               if (nextRecurrence === "specific_days" && (!nextWeekdays || nextWeekdays.length === 0)) {
-                nextWeekdays = [getWeekdayFromDateKey(nextStartDate)];
+                nextWeekdays = [getWeekdayFromDateKey(nextStartDate || currentToday)];
               }
               const nextAlarmSound = update.alarmSound === null ? undefined : (update.alarmSound ?? t.alarmSound);
 
@@ -6234,18 +7399,23 @@
               const computedDue = computeInitialDueDate(draft, currentToday);
               const updatedTask = {
                 ...draft,
-                done: nextRecurrence !== "none" || nextStartDate > currentToday ? false : t.done,
-                nextDueDate: nextRecurrence === "none" && nextStartDate <= currentToday ? undefined : computedDue,
+                done: nextRecurrence !== "none" || (nextStartDate && nextStartDate > currentToday) ? false : t.done,
+                nextDueDate:
+                  nextRecurrence === "none" && (!nextStartDate || nextStartDate <= currentToday)
+                    ? undefined
+                    : computedDue,
               };
-              if (isTaskScheduledForFuture(updatedTask, currentToday)) {
-                movedToFutureDue = formatDueDateHu(computedDue, currentToday);
+              if (update.startDate === null && nextRecurrence === "none") {
+                movedNotice = "Áthelyezve a Később / Összes listába (dátum nélkül).";
+              } else if (isTaskScheduledForFuture(updatedTask, currentToday)) {
+                movedNotice = `Átütemezve: ${formatDueDateHu(computedDue, currentToday)}.`;
               }
               return updatedTask;
             }),
           );
 
-          if (movedToFutureDue && activeTab === "tasks") {
-            setIdeaToast(`Átkerült az Ütemezett fülre (${movedToFutureDue}).`);
+          if (movedNotice && activeTab === "calendar") {
+            setIdeaToast(movedNotice);
           }
         };
 
@@ -6265,23 +7435,83 @@
               };
             }),
           );
-          setIdeaToast("Előrehozva a Mai / Aktív listádba!");
+          setIdeaToast("Előrehozva a mai napodba!");
+        };
+
+        const clearTaskReminderKeys = (taskId) => {
+          delete lastDueRingByTaskRef.current[taskId];
+          for (const key of Object.keys(firedPreRemindersRef.current)) {
+            if (key.startsWith(`${taskId}:`)) delete firedPreRemindersRef.current[key];
+          }
+        };
+
+        const handleCreateBlock = (payload) => {
+          unlockAudio();
+          if (payload.dueTime) void requestNotificationPermission();
+          const currentToday = getTodayKey();
+          const nextStartDate = payload.startDate || currentToday;
+          const draft = {
+            id: createId(),
+            title: payload.title,
+            done: false,
+            createdAt: Date.now(),
+            steps: [],
+            expanded: false,
+            category: payload.category,
+            blockColor: payload.blockColor || "focus",
+            durationMinutes: payload.durationMinutes || (payload.blockColor === "fixed" ? 60 : 30),
+            reminderNote: payload.reminderNote,
+            startDate: nextStartDate,
+            dueTime: payload.dueTime,
+            recurrence: payload.recurrence || "none",
+            intervalValue: payload.intervalValue,
+            intervalUnit: payload.intervalUnit,
+            selectedWeekdays: payload.selectedWeekdays,
+            alarmSound: payload.alarmSound,
+            reminderOffsets: payload.reminderOffsets?.length ? payload.reminderOffsets : [...DEFAULT_REMINDER_OFFSETS],
+          };
+          const computedDue = computeInitialDueDate(draft, currentToday);
+          const createdTask = {
+            ...draft,
+            nextDueDate:
+              draft.recurrence === "none" && nextStartDate <= currentToday
+                ? undefined
+                : computedDue,
+          };
+
+          const prepBuffer =
+            createdTask.blockColor === "fixed" && payload.insertPrepBuffer !== false && createdTask.dueTime
+              ? buildPrepBufferForFixedTask(createdTask, createId)
+              : null;
+
+          setTasks((prev) => (prepBuffer ? [createdTask, prepBuffer, ...prev] : [createdTask, ...prev]));
+          setIdeaToast(
+            prepBuffer
+              ? "Fix időpont + 30 perces szürke „Utazás / Készülődés” puffer beszúrva!"
+              : "Új időblokk hozzáadva az idővonalhoz!",
+          );
         };
 
         const handleSaveTaskEdit = (taskId, payload) => {
           unlockAudio();
           if (payload.dueTime) void requestNotificationPermission();
           const currentToday = getTodayKey();
-          delete lastDueRingByTaskRef.current[taskId];
-          setTasks((prev) =>
-            prev.map((t) => {
+          clearTaskReminderKeys(taskId);
+          let insertedPrepBuffer = false;
+
+          setTasks((prev) => {
+            let updatedMain = null;
+            const nextTasks = prev.map((t) => {
               if (t.id !== taskId) return t;
+              const nextStartDate = payload.startDate === null ? undefined : payload.startDate;
               const draft = {
                 ...t,
                 title: payload.title,
                 category: payload.category,
+                blockColor: payload.blockColor ?? t.blockColor ?? inferBlockColor(payload.title, payload.category),
+                durationMinutes: payload.durationMinutes ?? t.durationMinutes ?? 30,
                 reminderNote: payload.reminderNote,
-                startDate: payload.startDate,
+                startDate: nextStartDate,
                 dueTime: payload.dueTime,
                 snoozedUntil: undefined,
                 recurrence: payload.recurrence,
@@ -6289,20 +7519,74 @@
                 intervalUnit: payload.intervalUnit,
                 selectedWeekdays: payload.selectedWeekdays,
                 alarmSound: payload.alarmSound,
+                reminderOffsets: Array.isArray(payload.reminderOffsets) ? payload.reminderOffsets : (t.reminderOffsets ?? [...DEFAULT_REMINDER_OFFSETS]),
               };
               const computedDue = computeInitialDueDate(draft, currentToday);
-              return {
+              updatedMain = {
                 ...draft,
-                done: payload.recurrence !== "none" || payload.startDate > currentToday ? false : t.done,
-                nextDueDate: payload.recurrence === "none" && payload.startDate <= currentToday ? undefined : computedDue,
+                done: payload.recurrence !== "none" || (nextStartDate && nextStartDate > currentToday) ? false : t.done,
+                nextDueDate:
+                  payload.recurrence === "none" && (!nextStartDate || nextStartDate <= currentToday)
+                    ? undefined
+                    : computedDue,
               };
-            }),
+              return updatedMain;
+            });
+
+            if (updatedMain && updatedMain.blockColor === "fixed" && payload.insertPrepBuffer && updatedMain.dueTime) {
+              const hasExistingPrep = nextTasks.some((item) => item.linkedParentTaskId === updatedMain.id);
+              if (!hasExistingPrep) {
+                const prepBuffer = buildPrepBufferForFixedTask(updatedMain, createId);
+                if (prepBuffer) {
+                  insertedPrepBuffer = true;
+                  return [prepBuffer, ...nextTasks];
+                }
+              }
+            }
+            return nextTasks;
+          });
+
+          setIdeaToast(
+            insertedPrepBuffer
+              ? "Időblokk frissítve + 30 perces szürke „Utazás / Készülődés” puffer beszúrva!"
+              : "Időblokk frissítve!",
           );
-          setIdeaToast("Ütemezett feladat frissítve!");
+        };
+
+        const handleSlipTaskToBuffer = (taskId, targetDateKey) => {
+          const currentToday = getTodayKey();
+          const destDate = targetDateKey || currentToday;
+          clearTaskReminderKeys(taskId);
+          setTasks((prev) => {
+            const has2000Occupied = prev.some(
+              (t) =>
+                t.id !== taskId &&
+                !t.done &&
+                t.dueTime === "20:00" &&
+                doesTaskOccurOnDate(t, destDate, currentToday),
+            );
+            const slipTime = has2000Occupied ? "20:30" : "20:00";
+            return prev.map((t) => {
+              if (t.id !== taskId) return t;
+              return {
+                ...t,
+                done: false,
+                snoozedUntil: undefined,
+                startDate: destDate,
+                dueTime: slipTime,
+                durationMinutes: Math.min(60, Math.max(15, t.durationMinutes || 30)),
+                nextDueDate: destDate > currentToday ? destDate : undefined,
+                reminderOffsets: Array.isArray(t.reminderOffsets) && t.reminderOffsets.length > 0
+                  ? t.reminderOffsets
+                  : [...DEFAULT_REMINDER_OFFSETS],
+              };
+            });
+          });
+          setIdeaToast("Átcsúsztatva a 20:00–21:00 pufferbe!");
         };
 
         const handleDeleteTask = (taskId) => {
-          delete lastDueRingByTaskRef.current[taskId];
+          clearTaskReminderKeys(taskId);
           setTasks((prev) => prev.filter((t) => t.id !== taskId));
         };
 
@@ -6436,7 +7720,7 @@
           setFocusTarget(null);
         };
 
-        const handleOpenFocus = (task, step) => {
+        const handleOpenFocus = (task, step, options = {}) => {
           if (focusAdvanceTimeoutRef.current !== null) {
             window.clearTimeout(focusAdvanceTimeoutRef.current);
             focusAdvanceTimeoutRef.current = null;
@@ -6450,16 +7734,21 @@
             taskTitle: task.title,
             stepId: chosenStep?.id,
             stepTitle: chosenStep ? chosenStep.title : task.title,
-            suggestedMinutes: chosenStep ? chosenStep.minutes : 10,
+            suggestedMinutes: chosenStep ? chosenStep.minutes : Math.max(5, task.durationMinutes || 25),
             stepNumber: chosenIndex >= 0 ? chosenIndex + 1 : undefined,
             totalSteps: task.steps.length > 0 ? task.steps.length : undefined,
             source: task.source,
+            autoStart: Boolean(options.autoStart),
           });
         };
 
         const handleQuickFocusFirst = () => {
-          const first = filteredActiveTasks[0] ?? activeTasks[0];
-          if (first) handleOpenFocus(first);
+          const chosen = pickCurrentFocusTask(tasks, todayKey, Date.now());
+          if (chosen) {
+            handleOpenFocus(chosen, undefined, { autoStart: true });
+          } else {
+            setIdeaToast("Nincs nyitott feladat mára – adj hozzá egy időblokkot!");
+          }
         };
 
         const handleCompleteFocus = (target, elapsedMinutes) => {
@@ -6797,83 +8086,117 @@
           return created.length > 0 ? created.length : shoppingEntries.length;
         };
 
-        const handleSaveBrainDumpIdea = async (text) => {
+        const saveBrainDumpSmart = async (text, defaultButtonMode) => {
           const currentToday = getTodayKey();
           const parsedItems = await parseBrainDumpWithFallback(text, currentToday);
           const shoppingRaw = parsedItems.filter((i) => i.kind === "shopping");
-          const ideaRaw = parsedItems.filter((i) => i.kind !== "shopping");
-          const baseTime = Date.now();
-          const addedShoppingCount = appendBrainDumpShoppingItems(shoppingRaw);
+          let taskRaw = parsedItems.filter((i) => i.kind === "task");
+          let ideaRaw = parsedItems.filter((i) => i.kind === "idea");
 
-          const createdIdeas = ideaRaw.map((item, idx) => ({
-            id: createId(),
-            text: item.dueTime ? `${item.title} (${item.dueTime})` : item.title,
-            createdAt: baseTime + idx,
-            sessionDate: item.startDate ?? currentToday,
-            category: item.category,
-            isCategorizing: false,
-          }));
-          if (createdIdeas.length > 0) setIdeas((prev) => [...createdIdeas, ...prev]);
-
-          if (addedShoppingCount > 0 && createdIdeas.length === 0) {
-            setIdeaToast(`${addedShoppingCount} tétel automatikusan átkerült az Étkezés & Bolt bevásárlólistára!`);
-          } else if (addedShoppingCount > 0 && createdIdeas.length > 0) {
-            setIdeaToast(`Szuper, ${createdIdeas.length} jegyzet mentve és ${addedShoppingCount} tétel a Bevásárlólistára téve!`);
-          } else if (createdIdeas.length > 1) {
-            setIdeaToast(`Szuper, ${createdIdeas.length} külön jegyzetre bontottam és elmentettem a gondolataidat!`);
-          } else if (createdIdeas.length === 1) {
-            const dateLabel = createdIdeas[0].sessionDate ? ` (${formatSessionDateDotHu(createdIdeas[0].sessionDate)})` : "";
-            setIdeaToast(`Elmentve a Későbbi ötletek közé${dateLabel}.`);
+          // Ha a felhasználó kifejezetten a "Feldolgozás teendőként" gombot választotta egyetlen rövid gondolatra,
+          // alakítsuk azt feladat kártyává, hogy biztosan megjelenjen a teendők között.
+          if (
+            defaultButtonMode === "task" &&
+            parsedItems.length === 1 &&
+            ideaRaw.length === 1 &&
+            taskRaw.length === 0
+          ) {
+            taskRaw = [{ ...ideaRaw[0], kind: "task" }];
+            ideaRaw = [];
           }
-        };
 
-        const handleSaveBrainDumpAsTask = async (text) => {
-          const currentToday = getTodayKey();
-          const parsedItems = await parseBrainDumpWithFallback(text, currentToday);
-          const shoppingRaw = parsedItems.filter((i) => i.kind === "shopping");
-          const taskRaw = parsedItems.filter((i) => i.kind !== "shopping");
           const baseTime = Date.now();
           const addedShoppingCount = appendBrainDumpShoppingItems(shoppingRaw);
 
-          const createdTasks = taskRaw.map((item, idx) => {
+          const createdTasks = [];
+          let addedPrepBufferCount = 0;
+
+          taskRaw.forEach((item, idx) => {
             const startDate = item.startDate || currentToday;
             const isFuture = startDate > currentToday;
-            return {
+            const assignedCategory = normalizeLifeCategory(item.category) || classifyHungarianTextLocal(item.title);
+            const assignedColor = inferBlockColor(item.title, assignedCategory);
+            const mainTask = {
               id: createId(),
               title: item.title,
               done: false,
               createdAt: baseTime + idx,
               steps: [],
               expanded: false,
-              category: item.category,
+              category: assignedCategory,
+              blockColor: assignedColor,
+              durationMinutes: assignedColor === "fixed" ? 60 : 30,
               isCategorizing: false,
               startDate,
               dueTime: item.dueTime,
               recurrence: "none",
+              reminderOffsets: [...DEFAULT_REMINDER_OFFSETS],
               ...(isFuture ? { nextDueDate: startDate } : {}),
             };
+            createdTasks.push(mainTask);
+            if (assignedColor === "fixed" && mainTask.dueTime) {
+              const prepBuffer = buildPrepBufferForFixedTask(mainTask, createId);
+              if (prepBuffer) {
+                createdTasks.push(prepBuffer);
+                addedPrepBufferCount++;
+              }
+            }
           });
+
+          const createdIdeas = ideaRaw.map((item, idx) => ({
+            id: createId(),
+            text: item.dueTime ? `${item.title} (${item.dueTime})` : item.title,
+            createdAt: baseTime + taskRaw.length + idx,
+            sessionDate: item.startDate ?? currentToday,
+            category: normalizeLifeCategory(item.category) || classifyHungarianTextLocal(item.title),
+            isCategorizing: false,
+          }));
 
           if (createdTasks.length > 0) {
             if (createdTasks.some((t) => Boolean(t.dueTime))) void requestNotificationPermission();
             setTasks((prev) => [...createdTasks, ...prev]);
           }
+          if (createdIdeas.length > 0) {
+            setIdeas((prev) => [...createdIdeas, ...prev]);
+          }
 
-          if (addedShoppingCount > 0 && createdTasks.length === 0) {
-            setIdeaToast(`${addedShoppingCount} tétel automatikusan átkerült az Étkezés & Bolt bevásárlólistára!`);
-          } else if (addedShoppingCount > 0 && createdTasks.length > 0) {
-            setIdeaToast(`Szuper, ${createdTasks.length} feladat mentve és ${addedShoppingCount} tétel a Bevásárlólistára téve!`);
-          } else if (createdTasks.length > 1) {
-            setIdeaToast(`Szuper, ${createdTasks.length} külön feladatra bontottam és elmentettem a gondolataidat!`);
+          const parts = [];
+          if (taskRaw.length > 0) {
+            parts.push(`${taskRaw.length} időblokk${addedPrepBufferCount > 0 ? ` (+${addedPrepBufferCount} utazás puffer)` : ""}`);
+          }
+          if (createdIdeas.length > 0) {
+            parts.push(`${createdIdeas.length} ötlet`);
+          }
+          if (addedShoppingCount > 0) {
+            parts.push(`${addedShoppingCount} bevásárló tétel`);
+          }
+
+          if (parts.length > 1 || createdTasks.length > 1 || createdIdeas.length > 1) {
+            setIdeaToast(`AI szétválogatta és kategorizálta: ${parts.join(", ")} elmentve!`);
           } else if (createdTasks.length === 1) {
             const only = createdTasks[0];
             const effectiveDate = only.nextDueDate || only.startDate || currentToday;
             if (effectiveDate > currentToday) {
-              setIdeaToast(`Szuper, elmentettem és beütemeztem: ${formatDueDateHu(effectiveDate, currentToday)}${only.dueTime ? ` ${only.dueTime}` : ""}!`);
+              setIdeaToast(`Elmentve és beütemezve (${only.category}): ${formatDueDateHu(effectiveDate, currentToday)}${only.dueTime ? ` ${only.dueTime}` : ""}!`);
             } else {
-              setIdeaToast(`Szuper, elmentettem és besoroltam a feladatodat (${only.category})!`);
+              setIdeaToast(`Elmentve és besorolva feladatként (${only.category})!`);
             }
+          } else if (createdIdeas.length === 1) {
+            const onlyIdea = createdIdeas[0];
+            const dateLabel = onlyIdea.sessionDate ? ` (${formatSessionDateDotHu(onlyIdea.sessionDate)})` : "";
+            const catLabel = onlyIdea.category ? ` • ${onlyIdea.category}` : "";
+            setIdeaToast(`Elmentve a Későbbi ötletek közé${dateLabel}${catLabel}.`);
+          } else if (addedShoppingCount > 0) {
+            setIdeaToast(`${addedShoppingCount} tétel automatikusan átkerült a Bevásárlólistára!`);
           }
+        };
+
+        const handleSaveBrainDumpIdea = async (text) => {
+          await saveBrainDumpSmart(text, "idea");
+        };
+
+        const handleSaveBrainDumpAsTask = async (text) => {
+          await saveBrainDumpSmart(text, "task");
         };
 
         const handleSavePhotoChaosProject = (payload, startFocusImmediately) => {
@@ -6886,16 +8209,19 @@
             steps,
             expanded: true,
             category: payload.category,
+            blockColor: inferBlockColor(payload.projectTitle, payload.category),
+            durationMinutes: 30,
             isCategorizing: false,
             startDate: getTodayKey(),
             recurrence: "none",
+            reminderOffsets: [...DEFAULT_REMINDER_OFFSETS],
             reminderNote: payload.encouragement,
             source: "photo_chaos",
           };
           setTasks((prev) => [newTask, ...prev]);
           setPhotoChaosOpen(false);
-          setActiveTab("tasks");
-          if (startFocusImmediately && steps.length > 0) handleOpenFocus(newTask, steps[0]);
+          setActiveTab("calendar");
+          if (startFocusImmediately && steps.length > 0) handleOpenFocus(newTask, steps[0], { autoStart: true });
           else setIdeaToast(`Fotós mini-projekt elmentve (${steps.length} apró lépéssel)!`);
         };
 
@@ -6920,6 +8246,7 @@
             stepTitle: meal.name,
             suggestedMinutes: meal.prepMinutes ?? 5,
             kind: "meal",
+            autoStart: true,
           });
         };
 
@@ -6934,17 +8261,20 @@
             steps,
             expanded: true,
             category: "Háztartás",
+            blockColor: "life",
+            durationMinutes: 30,
             isCategorizing: false,
             startDate: getTodayKey(),
             recurrence: "none",
+            reminderOffsets: [...DEFAULT_REMINDER_OFFSETS],
             reminderNote: note,
             source: "fridge_recipe",
           };
           setTasks((prev) => [newTask, ...prev]);
-          if (startFocusImmediately && steps.length > 0) handleOpenFocus(newTask, steps[0]);
+          if (startFocusImmediately && steps.length > 0) handleOpenFocus(newTask, steps[0], { autoStart: true });
           else {
-            setActiveTab("tasks");
-            setIdeaToast(`Gyors recept elmentve (${steps.length} lépéssel) a mai teendőkhöz!`);
+            setActiveTab("calendar");
+            setIdeaToast(`Gyors recept elmentve (${steps.length} lépéssel) a mai napodhoz!`);
           }
         };
 
@@ -6964,6 +8294,7 @@
         const uncheckedShoppingCount = shoppingItems.filter((i) => !i.checked).length;
 
         const handlePromoteIdeaToTask = (idea) => {
+          const blockColor = inferBlockColor(idea.text, idea.category);
           const newTask = {
             id: createId(),
             title: idea.text,
@@ -6972,13 +8303,16 @@
             steps: [],
             expanded: false,
             category: idea.category,
+            blockColor,
+            durationMinutes: blockColor === "fixed" ? 60 : 30,
             startDate: getTodayKey(),
             recurrence: "none",
+            reminderOffsets: [...DEFAULT_REMINDER_OFFSETS],
           };
           setTasks((prev) => [newTask, ...prev]);
           setIdeas((prev) => prev.filter((i) => i.id !== idea.id));
-          setIdeaToast("Áthelyezve a teendők közé!");
-          setActiveTab("tasks");
+          setIdeaToast("Áthelyezve a naptáradba!");
+          setActiveTab("calendar");
         };
 
         const handleUpdateIdeaSessionDate = (id, newDateKey) => {
@@ -7026,16 +8360,25 @@
               </div>
             )}
 
-            <header className="border-b border-black/8 bg-[#F4F5F2] dark:border-white/8 dark:bg-[#11151B]">
-              <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6 lg:px-8">
-                <span className="font-display text-xl font-extrabold tracking-tight text-[#1D2421] whitespace-nowrap shrink-0 dark:text-[#EDF1F5]">
-                  CsakEgy
-                </span>
+            <header className="sticky top-0 z-30 border-b border-black/8 bg-[#F4F5F2]/95 backdrop-blur-sm dark:border-white/8 dark:bg-[#11151B]/95">
+              <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-3 sm:gap-3 sm:px-6 lg:px-8">
+                <div className="flex items-center gap-2.5 shrink-0">
+                  <span className="font-display text-xl font-extrabold tracking-tight text-[#1D2421] whitespace-nowrap shrink-0 dark:text-[#EDF1F5]">
+                    CsakEgy
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setBrainDumpOpen(true)}
+                    title="Agyleeresztő (+ Ötlet)"
+                    className="inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-[#F5B983] px-3 py-1.5 text-xs font-extrabold text-[#2C180A] shadow-xs transition-all hover:brightness-105 active:scale-[0.97] whitespace-nowrap shrink-0 sm:min-h-[40px] sm:px-3.5 sm:text-sm"
+                  >
+                    <span>+ Ötlet</span>
+                  </button>
+                </div>
 
                 <nav className="hidden lg:flex items-center gap-6 text-sm font-medium text-[#5A6660] dark:text-[#9AA6B5]" aria-label="Fő nézetek">
                   {[
-                    { id: "tasks", label: `Mai (${activeTasks.length})` },
-                    { id: "scheduled", label: `Ütemezett (${scheduledTasks.length})` },
+                    { id: "calendar", label: "Naptár" },
                     { id: "ideas", label: `Ötletek (${ideas.length})` },
                     { id: "food", label: `Étkezés & Bolt${uncheckedShoppingCount > 0 ? ` (${uncheckedShoppingCount})` : ""}` },
                     { id: "progress", label: "Haladás" },
@@ -7119,7 +8462,7 @@
               </div>
             </header>
 
-            <main className={`mx-auto px-4 pt-6 pb-36 sm:px-6 lg:px-8 lg:pt-10 lg:pb-24 ${activeTab === "food" ? "max-w-5xl" : "max-w-3xl"}`}>
+            <main className={`mx-auto px-4 pt-5 pb-28 sm:px-6 lg:px-8 lg:pt-8 lg:pb-16 ${activeTab === "food" || activeTab === "calendar" ? "max-w-5xl" : "max-w-3xl"}`}>
               {shouldShowWeeklyBackupReminder(backupMeta) && (
                 <div role="region" aria-label="Heti biztonsági mentés emlékeztető" className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#2D7A5E]/25 bg-[#2D7A5E]/10 px-4 py-3 dark:border-[#7FD4B0]/25 dark:bg-[#7FD4B0]/10">
                   <div className="flex min-w-0 flex-1 items-center gap-2.5">
@@ -7209,219 +8552,66 @@
                 />
               )}
 
-              {(activeTab === "tasks" || activeTab === "scheduled" || activeTab === "ideas") && (
+              {activeTab === "calendar" && !focusTarget && (
+                <TimeBlockingCalendarView
+                  tasks={tasks}
+                  todayKey={todayKey}
+                  nowMs={nowMs}
+                  viewMode={calendarViewMode}
+                  onChangeViewMode={setCalendarViewMode}
+                  onStartSingleFocus={handleQuickFocusFirst}
+                  onOpenCreateBlock={(startDate, dueTime) =>
+                    setCreateBlockDraft({
+                      startDate: startDate || todayKey,
+                      dueTime: dueTime || "09:00",
+                      blockColor: "focus",
+                      durationMinutes: 30,
+                    })
+                  }
+                  onEditBlock={(task) => setEditingTaskId(task.id)}
+                  onToggleTaskDone={handleToggleTask}
+                  onSlipTaskToBuffer={handleSlipTaskToBuffer}
+                />
+              )}
+
+              {activeTab === "ideas" && (
                 <section aria-label="Szűrés életterületek szerint" className="mb-7">
                   <div className="flex items-center gap-2 overflow-x-auto pb-1">
-                    {(() => {
-                      const countSource = activeTab === "scheduled" ? scheduledTasks : activeTab === "ideas" ? ideas : activeTasks;
-                      return (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => setCategoryFilter("all")}
-                            className={`min-h-[44px] shrink-0 rounded-xl border px-3.5 py-2 text-xs font-semibold whitespace-nowrap transition-colors ${
-                              categoryFilter === "all"
-                                ? "border-[#2D7A5E] bg-[#2D7A5E] text-white dark:border-[#7FD4B0] dark:bg-[#7FD4B0] dark:text-[#0E1C17]"
-                                : "border-black/8 bg-[#FFFFFF] text-[#5A6660] hover:text-[#1D2421] dark:border-white/8 dark:bg-[#1A2029] dark:text-[#9AA6B5] dark:hover:text-[#EDF1F5]"
-                            }`}
-                          >
-                            Összes ({countSource.length})
-                          </button>
-
-                          {LIFE_CATEGORIES.map((category) => {
-                            const meta = CATEGORY_META[category];
-                            const CatIcon = meta.icon;
-                            const isSelected = categoryFilter === category;
-                            const count = countSource.filter((item) => item.category === category).length;
-                            return (
-                              <button
-                                key={category}
-                                type="button"
-                                onClick={() => setCategoryFilter((prev) => (prev === category ? "all" : category))}
-                                className={`flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold whitespace-nowrap transition-colors ${
-                                  isSelected
-                                    ? meta.activeFilterClass
-                                    : "border-black/8 bg-[#FFFFFF] text-[#5A6660] hover:text-[#1D2421] dark:border-white/8 dark:bg-[#1A2029] dark:text-[#9AA6B5] dark:hover:text-[#EDF1F5]"
-                                }`}
-                              >
-                                <CatIcon className={`h-3.5 w-3.5 shrink-0 ${isSelected ? "" : meta.iconClass}`} />
-                                <span>{category}</span>
-                                {count > 0 && <span className="font-mono-tabular opacity-75">({count})</span>}
-                              </button>
-                            );
-                          })}
-                        </>
-                      );
-                    })()}
-                  </div>
-                </section>
-              )}
-
-              {activeTab === "tasks" && (
-                <section aria-label="Mai teendők listája">
-                  <h1 className="font-display mb-5 text-2xl font-extrabold tracking-tight text-[#1D2421] sm:text-3xl dark:text-[#EDF1F5]" style={{ textWrap: "balance" }}>
-                    Mi legyen a következő apró lépés?
-                  </h1>
-
-                  <form onSubmit={handleAddTask} className="mb-4 flex items-center gap-2.5">
-                    <label htmlFor="new-task-input" className="sr-only">Új teendő hozzáadása</label>
-                    <input
-                      id="new-task-input"
-                      type="text"
-                      value={newTaskTitle}
-                      onChange={(e) => setNewTaskTitle(e.target.value)}
-                      placeholder="Írj be egy feladatot (pl. Adóbevallás átnézése)..."
-                      className="min-h-[52px] flex-1 rounded-2xl border border-black/10 bg-[#FFFFFF] px-4 text-base text-[#1D2421] placeholder-[#5A6660]/70 focus:border-[#2D7A5E] focus:outline-none dark:border-white/10 dark:bg-[#1A2029] dark:text-[#EDF1F5] dark:placeholder-[#9AA6B5]/60 dark:focus:border-[#7FD4B0]"
-                    />
-                    <button
-                      type="submit"
-                      disabled={!newTaskTitle.trim()}
-                      className="flex min-h-[52px] min-w-[52px] items-center justify-center gap-2 rounded-2xl border border-black/10 bg-[#FFFFFF] px-4 text-sm font-bold text-[#1D2421] transition-colors hover:bg-black/5 active:scale-[0.98] disabled:opacity-40 sm:px-5 dark:border-white/10 dark:bg-[#1A2029] dark:text-[#EDF1F5] dark:hover:bg-white/10"
-                    >
-                      <Plus className="h-5 w-5 shrink-0" />
-                      <span className="hidden sm:inline whitespace-nowrap">Hozzáad</span>
-                    </button>
-                  </form>
-
-                  <div className="mb-8 flex flex-wrap items-center gap-2.5">
-                    {activeTasks.length > 0 && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={handleQuickFocusFirst}
-                          className="flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-2xl bg-[#2D7A5E] px-5 py-3 text-sm font-bold text-white transition-all hover:brightness-105 active:scale-[0.98] sm:flex-initial sm:text-base dark:bg-[#7FD4B0] dark:text-[#0E1C17]"
-                        >
-                          <Play className="h-5 w-5 shrink-0" />
-                          <span className="whitespace-nowrap">Csak EGY dolog mód</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => setSpinnerOpen(true)}
-                          className="flex min-h-[52px] items-center justify-center gap-2 rounded-2xl border border-black/10 bg-[#FFFFFF] px-4 py-3 text-sm font-semibold text-[#1D2421] transition-colors hover:bg-black/5 active:scale-[0.98] dark:border-white/10 dark:bg-[#1A2029] dark:text-[#EDF1F5] dark:hover:bg-white/10"
-                        >
-                          <Dices className="h-4 w-4 shrink-0 text-[#C86D3B] dark:text-[#F5B983]" />
-                          <span className="whitespace-nowrap">Sorsolj egyet!</span>
-                        </button>
-                      </>
-                    )}
-
                     <button
                       type="button"
-                      onClick={() => setPhotoChaosOpen(true)}
-                      className="flex min-h-[52px] items-center justify-center gap-2 rounded-2xl border border-black/10 bg-[#FFFFFF] px-4 py-3 text-sm font-semibold text-[#1D2421] transition-colors hover:bg-black/5 active:scale-[0.98] dark:border-white/10 dark:bg-[#1A2029] dark:text-[#EDF1F5] dark:hover:bg-white/10"
+                      onClick={() => setCategoryFilter("all")}
+                      className={`min-h-[44px] shrink-0 rounded-xl border px-3.5 py-2 text-xs font-semibold whitespace-nowrap transition-colors ${
+                        categoryFilter === "all"
+                          ? "border-[#2D7A5E] bg-[#2D7A5E] text-white dark:border-[#7FD4B0] dark:bg-[#7FD4B0] dark:text-[#0E1C17]"
+                          : "border-black/8 bg-[#FFFFFF] text-[#5A6660] hover:text-[#1D2421] dark:border-white/8 dark:bg-[#1A2029] dark:text-[#9AA6B5] dark:hover:text-[#EDF1F5]"
+                      }`}
                     >
-                      <Camera className="h-4 w-4 shrink-0 text-[#2D7A5E] dark:text-[#7FD4B0]" />
-                      <span className="whitespace-nowrap">Fotó alapján segítsetek!</span>
+                      Összes ({ideas.length})
                     </button>
-                  </div>
 
-                  {filteredActiveTasks.length === 0 ? (
-                    <div className="rounded-2xl border border-dashed border-black/15 bg-[#FFFFFF]/60 px-6 py-12 text-center dark:border-white/15 dark:bg-[#1A2029]/60">
-                      <CheckCircle2 className="mx-auto h-9 w-9 text-[#2D7A5E] dark:text-[#7FD4B0]" />
-                      <p className="mt-3 font-display text-lg font-bold text-[#1D2421] dark:text-[#EDF1F5]">
-                        {categoryFilter === "all"
-                          ? "Minden mai teendőd kész, vagy üres a lista!"
-                          : `Nincs aktív teendő ebben a kategóriában: ${categoryFilter}`}
-                      </p>
-                      <p className="mt-1.5 text-sm text-[#5A6660] dark:text-[#9AA6B5]">
-                        {categoryFilter === "all"
-                          ? "Adj hozzá egy új feladatot fent, vagy emelj át egy gondolatot az Ötletek fülről."
-                          : "Próbálj egy másik szűrőt, vagy mutasd az összes teendőt."}
-                      </p>
-                      {categoryFilter !== "all" && (
+                    {LIFE_CATEGORIES.map((category) => {
+                      const meta = CATEGORY_META[category];
+                      const CatIcon = meta.icon;
+                      const isSelected = categoryFilter === category;
+                      const count = ideas.filter((item) => item.category === category).length;
+                      return (
                         <button
+                          key={category}
                           type="button"
-                          onClick={() => setCategoryFilter("all")}
-                          className="mt-4 inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[#2D7A5E] px-4 py-2 text-sm font-semibold text-white transition-all hover:brightness-105 dark:bg-[#7FD4B0] dark:text-[#0E1C17]"
+                          onClick={() => setCategoryFilter((prev) => (prev === category ? "all" : category))}
+                          className={`flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold whitespace-nowrap transition-colors ${
+                            isSelected
+                              ? meta.activeFilterClass
+                              : "border-black/8 bg-[#FFFFFF] text-[#5A6660] hover:text-[#1D2421] dark:border-white/8 dark:bg-[#1A2029] dark:text-[#9AA6B5] dark:hover:text-[#EDF1F5]"
+                          }`}
                         >
-                          Összes teendő mutatása
+                          <CatIcon className={`h-3.5 w-3.5 shrink-0 ${isSelected ? "" : meta.iconClass}`} />
+                          <span>{category}</span>
+                          {count > 0 && <span className="font-mono-tabular opacity-75">({count})</span>}
                         </button>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="space-y-4">
-                      {filteredActiveTasks.map((task) => (
-                        <TaskCard
-                          key={task.id}
-                          task={task}
-                          nowMs={nowMs}
-                          isBreakingDown={Boolean(breakingDownIds[task.id])}
-                          breakdownError={breakdownErrors[task.id]}
-                          onToggleTask={handleToggleTask}
-                          onDeleteTask={handleDeleteTask}
-                          onToggleExpand={handleToggleExpand}
-                          onBreakdown={handleBreakdown}
-                          onToggleStep={handleToggleStep}
-                          onAddManualStep={handleAddManualStep}
-                          onDeleteStep={handleDeleteStep}
-                          onFocusTask={handleOpenFocus}
-                          onUpdateSchedule={handleUpdateSchedule}
-                          onPreviewAlarmSound={handlePreviewSoundStyle}
-                        />
-                      ))}
-                    </div>
-                  )}
-
-                  {filteredCompletedTasks.length > 0 && (
-                    <div className="mt-10">
-                      <button
-                        type="button"
-                        onClick={() => setCompletedExpanded((prev) => !prev)}
-                        aria-expanded={completedExpanded}
-                        className="flex min-h-[48px] w-full items-center justify-between gap-3 rounded-2xl border border-black/8 bg-[#FFFFFF] px-4 py-3 text-left transition-colors hover:bg-black/[0.02] dark:border-white/8 dark:bg-[#1A2029] dark:hover:bg-white/[0.03]"
-                      >
-                        <div className="flex items-center gap-2.5">
-                          <CheckCircle2 className="h-4 w-4 shrink-0 text-[#2D7A5E] dark:text-[#7FD4B0]" />
-                          <span className="font-display text-sm font-bold text-[#1D2421] dark:text-[#EDF1F5]">
-                            Ma már kész ({filteredCompletedTasks.length} db)
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-1.5 text-xs font-medium text-[#5A6660] dark:text-[#9AA6B5]">
-                          <span className="hidden sm:inline">{completedExpanded ? "Összecsukás" : "Megtekintés / visszavonás"}</span>
-                          {completedExpanded ? <ChevronUp className="h-4 w-4 shrink-0" /> : <ChevronDown className="h-4 w-4 shrink-0" />}
-                        </div>
-                      </button>
-
-                      {completedExpanded && (
-                        <div className="mt-4 space-y-4">
-                          {filteredCompletedTasks.map((task) => (
-                            <TaskCard
-                              key={task.id}
-                              task={task}
-                              nowMs={nowMs}
-                              isBreakingDown={false}
-                              onToggleTask={handleToggleTask}
-                              onDeleteTask={handleDeleteTask}
-                              onToggleExpand={handleToggleExpand}
-                              onBreakdown={handleBreakdown}
-                              onToggleStep={handleToggleStep}
-                              onAddManualStep={handleAddManualStep}
-                              onDeleteStep={handleDeleteStep}
-                              onFocusTask={handleOpenFocus}
-                              onUpdateSchedule={handleUpdateSchedule}
-                              onPreviewAlarmSound={handlePreviewSoundStyle}
-                            />
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </section>
-              )}
-
-              {activeTab === "scheduled" && (
-                <section aria-label="Ütemezett feladatok listája">
-                  <ScheduledTasksView
-                    tasks={filteredScheduledTasks}
-                    todayKey={todayKey}
-                    nowMs={nowMs}
-                    categoryFilter={categoryFilter}
-                    onResetFilter={() => setCategoryFilter("all")}
-                    onEditTask={(task) => setEditingTaskId(task.id)}
-                    onBringForwardToToday={handleBringForwardToToday}
-                    onDeleteTask={handleDeleteTask}
-                  />
+                      );
+                    })}
+                  </div>
                 </section>
               )}
 
@@ -7624,22 +8814,10 @@
               )}
             </main>
 
-            <div className="fixed right-4 bottom-20 z-30 lg:right-8 lg:bottom-8">
-              <button
-                type="button"
-                onClick={() => setBrainDumpOpen(true)}
-                className="flex min-h-[52px] items-center gap-2 rounded-2xl bg-[#F5B983] px-5 py-3 text-sm font-bold text-[#2C180A] shadow-lg shadow-black/15 transition-all hover:brightness-105 active:scale-[0.97]"
-              >
-                <Lightbulb className="h-5 w-5 shrink-0" />
-                <span className="whitespace-nowrap">Agyleeresztő</span>
-              </button>
-            </div>
-
             <nav aria-label="Mobil navigáció" className="fixed right-0 bottom-0 left-0 z-40 border-t border-black/8 bg-[#FFFFFF]/95 backdrop-blur-md lg:hidden dark:border-white/8 dark:bg-[#1A2029]/95">
-              <div className="grid h-16 grid-cols-5 items-center pb-safe">
+              <div className="grid h-16 grid-cols-4 items-center pb-safe">
                 {[
-                  { id: "tasks", icon: ListTodo, label: `Mai (${activeTasks.length})` },
-                  { id: "scheduled", icon: CalendarClock, label: `Ütemezett (${scheduledTasks.length})` },
+                  { id: "calendar", icon: Calendar, label: "Naptár" },
                   { id: "ideas", icon: Lightbulb, label: `Ötletek (${ideas.length})` },
                   { id: "food", icon: UtensilsCrossed, label: `Étkezés${uncheckedShoppingCount > 0 ? ` (${uncheckedShoppingCount})` : ""}` },
                   { id: "progress", icon: BarChart3, label: "Haladás" },
@@ -7650,12 +8828,12 @@
                       key={tab.id}
                       type="button"
                       onClick={() => setActiveTab(tab.id)}
-                      className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 px-0.5 transition-colors ${
+                      className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 px-1 transition-colors ${
                         activeTab === tab.id ? "text-[#2D7A5E] dark:text-[#7FD4B0]" : "text-[#5A6660] dark:text-[#9AA6B5]"
                       }`}
                     >
                       <TabIcon className="h-5 w-5" />
-                      <span className="text-[10px] font-semibold tracking-tight whitespace-nowrap">{tab.label}</span>
+                      <span className="text-[11px] font-semibold tracking-tight whitespace-nowrap">{tab.label}</span>
                     </button>
                   );
                 })}
@@ -7671,7 +8849,21 @@
               onStartFocus={(task) => handleOpenFocus(task)}
             />
             <MealSpinnerModal open={mealSpinnerOpen} meals={rescueMeals} onClose={() => setMealSpinnerOpen(false)} onStartMealFocus={handleStartMealFocus} />
-            <TaskEditModal task={editingTask} onClose={() => setEditingTaskId(null)} onSave={handleSaveTaskEdit} onPreviewAlarmSound={handlePreviewSoundStyle} />
+            <TaskEditModal
+              task={editingTask}
+              createDraft={createBlockDraft}
+              onClose={() => {
+                setEditingTaskId(null);
+                setCreateBlockDraft(null);
+              }}
+              onSave={handleSaveTaskEdit}
+              onCreate={handleCreateBlock}
+              onDelete={handleDeleteTask}
+              onToggleDone={handleToggleTask}
+              onSlipToBuffer={(taskId) => handleSlipTaskToBuffer(taskId, todayKey)}
+              onStartFocus={(task) => handleOpenFocus(task, undefined, { autoStart: true })}
+              onPreviewAlarmSound={handlePreviewSoundStyle}
+            />
             <DailyWrapUpModal
               open={wrapUpOpen}
               todayKey={todayKey}

@@ -191,7 +191,7 @@ Szöveg: "${text}"`;
 interface ParsedBrainDumpItem {
   title: string;
   category: LifeCategory;
-  kind: "task" | "shopping";
+  kind: "task" | "idea" | "shopping";
   startDate?: string;
   dueTime?: string;
 }
@@ -279,30 +279,34 @@ async function parseBrainDumpWithRetry(
 ): Promise<ParsedBrainDumpItem[]> {
   const calendarRef = buildCalendarReference(todayKey);
 
-  const prompt = `Elemezd az alábbi magyar nyelvű Agyleeresztő (brain dump) szöveget, amely vegyesen tartalmazhat teendőket, jegyzeteket, gondolatokat és bevásárlási / megvásárolandó tételeket is.
+  const prompt = `Elemezd az alábbi magyar nyelvű Agyleeresztő (brain dump) szöveget, amely egyben leírt vagy hanggal lediktált (gyakran írásjelek és sortörés nélküli) hosszabb gondolatfolyam is lehet. Vegyesen tartalmazhat konkrét teendőket, későbbi ötleteket/jegyzeteket és bevásárlólistás termékeket.
 
 Naptár referencia a pontos dátumfelismeréshez (a mai nap: ${todayKey}):
 ${calendarRef}
 
-Szabályok:
-1. Szétválasztás: Ha a szövegben több különálló feladat, jegyzet, gondolat vagy vásárolandó termék van (pl. vesszővel, "és", "meg", "utána", soremeléssel elválasztva), bontsd szét őket külön elemekre (maximum 15 elem).
-   - Különösen figyelj az élelmiszerekre és bevásárlási tételekre: ha valaki azt írja, hogy "elfogyott a tej és a sajt" vagy "kell venni kenyeret, vajat", akkor MINDEN terméket külön elemre bonts!
-2. Bevásárlólista-szűrő ("kind"):
-   - "shopping": Ha az elem bármilyen élelmiszer, ital, alapanyag, háztartási fogyóeszköz vagy megvásárolandó bolti termék (pl. "elfogyott a tej", "venni kell kenyeret", "sajt", "fogkrém", "macskaalom", "alma", "WC-papír").
-     * FONTOS: "shopping" elemeknél a "title" CSAK maga a tiszta termék neve legyen nagy kezdőbetűvel, felesleges igék nélkül (pl. "elfogyott a tej" -> "Tej", "kell venni kenyeret" -> "Kenyér", "két liter tej" -> "2 liter tej").
-   - "task": Minden más teendő, órai jegyzet, foglalkozás, ügyintézés, hívás, munka, háztartási munka (pl. "felhívni anyát", "elindítani a mosást", "elmenni a postára", "előkészíteni a prezentációt").
-3. Cím tisztítása ("task" esetén): Minden "task" elem "title" mezője legyen rövid, világos magyar megfogalmazás. A külön kinyert dátum- és időpont-kifejezéseket (pl. "tegnap", "tegnapelőtt", "múlt pénteken", "ma", "holnap", "pénteken", "15 órakor") hagyd el a címből (kivéve, ha az időpont elhagyásával értelmetlenné válna).
-4. Egyedi kategorizálás ("category"): Minden egyes elemhez külön válaszd ki a leginkább illő kategóriát az alábbi 5 közül ("shopping" tételeknél általában "Háztartás"):
-   - "Munka / Tanulás" (munkahelyi feladat, tanítás, óra, e-mail, projekt, tanulás, vizsga, szakmai olvasás)
-   - "Háztartás" (takarítás, rendrakás, mosás, főzés, bevásárlás, otthoni teendő, javítás)
-   - "Egészség / Mozgás" (sport, séta, edzés, orvos, fogorvos, gyógyszer, alvás, pihenés)
-   - "Pénzügyek / Ügyintézés" (számlák, bank, adó, hivatalos papírok, ügyintézés, költségvetés)
-   - "Személyes / Szabadidő" (család, anya/apa/barát felhívása, hobbi, ajándék, kikapcsolódás, bármi egyéb)
-5. Dátum- és időpont-felismerés darabonként ("task" esetén; "shopping" esetén hagyd üresen):
-   - A fenti naptár referencia alapján ismerd fel a múltbeli és jövőbeli relatív vagy konkrét napokat is!
-   - Ha a szövegben említés történik egy napról (pl. "tegnap", "tegnapelőtt", "múlt pénteken", "múlt héten kedden", "ma", "holnap", "holnapután", "pénteken", "jövő kedden", "dec. 20."), írd a pontos dátumot a "startDate" mezőbe ÉÉÉÉ-HH-NN formátumban (ha nincs említve nap ennél az elemnél, hagyd üresen: "").
-   - Ha több dologról van szó és csak az egyiknél vagy a mondat elején hangzik el egy nap (pl. "tegnap a matekórán..."), minden arra a napra vonatkozó elemnél állítsd be a felismert "startDate" értéket.
-   - Ha konkrét óra/időpont is szerepel (pl. "15 órakor", "délután 3-kor", "fél 4-kor" -> "15:30", "09:30"), írd a "dueTime" mezőbe 24 órás ÓÓ:PP formátumban (ha nincs időpont említve, hagyd üresen: "").
+Kötelező szabályok:
+1. AGRESSZÍV SZÉTVÁLASZTÁS (soha ne hagyj több dolgot egybefüggő szövegben!):
+   - Ha a szövegben több különálló teendő, ötlet vagy vásárolandó tétel szerepel — akár vesszővel, ponttal, soremeléssel, akár diktálásból adódó kötőszavakkal elválasztva ("és", "meg", "ja meg", "meg még", "aztán", "utána", "majd", "valamint", "továbbá", "illetve", "plusz", "amúgy", "meg az is hogy") — MINDEN egyes elemet bonts szét önálló, különálló elemre (maximum 25 elem).
+   - Ha több teendőt mondott a felhasználó egyszerre (pl. "fel kell hívnom anyát és be kell fizetni a villanyszámlát meg elindítani a mosást"), MINDEN teendő külön elem legyen a listában!
+   - Különösen figyelj a termékekre és élelmiszerekre: ha valaki azt mondja, hogy "elfogyott a tej a kenyér és a sajt" vagy "kell venni kenyeret, vajat, fogkrémet", MINDEN terméket külön "shopping" elemre bonts!
+2. HÁROMFÉLE TÍPUS ("kind"):
+   - "shopping": Bármilyen élelmiszer, ital, alapanyag, háztartási fogyóeszköz, drogériai vagy bolti megvásárolandó termék (pl. "tej", "kenyér", "sajt", "fogkrém", "macskaalom", "WC-papír").
+     * FONTOS: "shopping" elemeknél a "title" CSAK maga a tiszta termék neve (és mennyisége, ha van) legyen nagy kezdőbetűvel, felesleges igék nélkül (pl. "elfogyott a tej" -> "Tej", "kell venni kenyeret" -> "Kenyér", "két liter tej" -> "2 liter tej").
+   - "task": Minden konkrét elvégzendő feladat, elintéznivaló, hívás, üzenetküldés, számlabefizetés, ügyintézés, orvosi/egyéb időpont, munkahelyi vagy tanulmányi feladat, házimunka, vagy cselekvési kötelezettség ("fel kell hívni...", "el kell intézni...", "be kell fizetni...", "meg kell írni...", "holnap fogorvos", "elindítani a mosást").
+   - "idea": Nyitott gondolat, későbbi ötlet, inspiráció, kreatív felvetés, kívánság vagy "jó lenne egyszer..." jellegű gondolat, ami nem konkrét aktuális feladat/kötelezettség (pl. "ötlet a hétvégi kiránduláshoz: Balaton-felvidék", "eszembe jutott egy jó ajándékötlet Petinek", "jó lenne egyszer kipróbálni a sarki pékséget").
+3. Cím tisztítása ("task" és "idea" esetén):
+   - Minden "task" és "idea" elem "title" mezője legyen rövid, világos, önállóan érthető magyar megfogalmazás (nagy kezdőbetűvel).
+   - A külön kinyert dátum- és időpont-kifejezéseket ("tegnap", "tegnapelőtt", "ma", "holnap", "holnapután", "pénteken", "15 órakor") hagyd el a címből, kivéve ha az elhagyásával értelmetlenné válna.
+4. Egyedi kategorizálás ("category"): MINDEN egyes elemhez külön válaszd ki a tartalmához legjobban illő kategóriát az alábbi 5 közül ("shopping" tételeknél általában "Háztartás"):
+   - "Munka / Tanulás" (munkahelyi feladat, tanítás, óra, e-mail, prezentáció, projekt, tanulás, vizsga, szakmai cikk)
+   - "Háztartás" (takarítás, rendrakás, mosás, főzés, bevásárlás, otthoni teendő, szerelés, növényápolás)
+   - "Egészség / Mozgás" (sport, séta, edzés, futás, orvos, fogorvos, gyógyszer, vitamin, alvás, pihenés)
+   - "Pénzügyek / Ügyintézés" (számlák, utalás, bank, adó, hivatalos papírok, ügyintézés, posta, biztosítás, időpontfoglalás)
+   - "Személyes / Szabadidő" (család, barátok, anya/apa felhívása, hobbi, ajándék, kirándulás, kikapcsolódás, kreatív ötletek, bármi egyéb)
+5. Dátum- és időpont-felismerés darabonként ("task" és "idea" esetén; "shopping" esetén hagyd üresen):
+   - A fenti naptár referencia alapján ismerd fel a relatív vagy konkrét napokat!
+   - Ha a szövegben az adott elemhez (vagy egy gondolatcsoport elejéhez) dátum tartozik (pl. "tegnap", "ma", "holnap", "holnapután", "pénteken", "jövő kedden", "dec. 20."), írd a pontos dátumot a "startDate" mezőbe ÉÉÉÉ-HH-NN formátumban (ha nincs említve nap, hagyd üresen: "").
+   - Ha konkrét óra/időpont szerepel ("15 órakor", "délután 3-kor", "fél 4-kor" -> "15:30", "09:30"), írd a "dueTime" mezőbe 24 órás ÓÓ:PP formátumban (különben "").
 
 Bemeneti szöveg:
 "${text}"`;
@@ -315,7 +319,7 @@ Bemeneti szöveg:
         contents: prompt,
         config: {
           systemInstruction:
-            "Te egy ADHD-barát magyar feladatrendező és bevásárlólista-szűrő asszisztens vagy. Mindig érvényes JSON objektumot adj vissza az items tömbbel, minden elemhez pontos kind ('task' vagy 'shopping'), tiszta title, category, és opcionális dátum/időpont mezőkkel.",
+            "Te egy ADHD-barát magyar feladatrendező, ötletrendszerező és bevásárlólista-szűrő asszisztens vagy. A hosszú vagy diktált szöveget mindig szedd szét különálló, önálló elemekre az items tömbben: pontos kind ('task', 'idea' vagy 'shopping'), tiszta title, pontos category, és opcionális startDate/dueTime mezőkkel.",
           thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
           responseMimeType: "application/json",
           responseSchema: {
@@ -329,13 +333,13 @@ Bemeneti szöveg:
                     title: {
                       type: Type.STRING,
                       description:
-                        "Rövid, tiszta magyar feladatcím vagy megvásárolandó termék neve.",
+                        "Rövid, önállóan érthető magyar feladatcím, ötletcím vagy megvásárolandó termék neve.",
                     },
                     kind: {
                       type: Type.STRING,
-                      enum: ["task", "shopping"],
+                      enum: ["task", "idea", "shopping"],
                       description:
-                        "shopping, ha élelmiszer/megvásárolandó bolti tétel; különben task.",
+                        "shopping, ha élelmiszer/bolti tétel; idea, ha nyitott ötlet/gondolat azonnali teendő nélkül; task, ha konkrét elvégzendő feladat/teendő/időpont.",
                     },
                     category: {
                       type: Type.STRING,
@@ -369,7 +373,7 @@ Bemeneti szöveg:
       }
 
       const items: ParsedBrainDumpItem[] = [];
-      for (const rawItem of parsed.items.slice(0, 15)) {
+      for (const rawItem of parsed.items.slice(0, 25)) {
         const obj = rawItem as {
           title?: unknown;
           kind?: unknown;
@@ -380,8 +384,12 @@ Bemeneti szöveg:
         const title = typeof obj.title === "string" ? obj.title.trim() : "";
         if (!title) continue;
 
-        const kind: "task" | "shopping" =
-          obj.kind === "shopping" ? "shopping" : "task";
+        const kind: "task" | "idea" | "shopping" =
+          obj.kind === "shopping"
+            ? "shopping"
+            : obj.kind === "idea"
+              ? "idea"
+              : "task";
 
         const categoryRaw = typeof obj.category === "string" ? obj.category : "";
         const category: LifeCategory = LIFE_CATEGORIES.includes(
@@ -395,7 +403,7 @@ Bemeneti szöveg:
         const dateRaw =
           typeof obj.startDate === "string" ? obj.startDate.trim() : "";
         const startDate =
-          kind === "task" && dateRaw && isValidDateKey(dateRaw)
+          kind !== "shopping" && dateRaw && isValidDateKey(dateRaw)
             ? dateRaw
             : undefined;
 
@@ -844,10 +852,10 @@ async function startServer() {
         return;
       }
 
-      if (text.length > 1200) {
+      if (text.length > 4000) {
         res
           .status(400)
-          .json({ error: "A szöveg túl hosszú (maximum 1200 karakter)." });
+          .json({ error: "A szöveg túl hosszú (maximum 4000 karakter)." });
         return;
       }
 
@@ -1149,12 +1157,20 @@ async function startServer() {
   );
 
   if (process.env.NODE_ENV !== "production") {
+    app.get(["/", "/index.html"], (_req, res) => {
+      res.sendFile(path.resolve(__dirname, "index.html"));
+    });
     const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: "spa",
+      server: { middlewareMode: true, hmr: false, ws: false },
+      appType: "custom",
     });
     app.use(vite.middlewares);
+    app.use(express.static(path.resolve(__dirname, "public")));
+    app.get("*", (req, res, next) => {
+      if (req.path.startsWith("/api")) return next();
+      res.sendFile(path.resolve(__dirname, "index.html"));
+    });
   } else {
     const distPath = path.resolve(__dirname, "dist");
     app.use(express.static(distPath));
