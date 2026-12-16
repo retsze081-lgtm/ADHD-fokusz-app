@@ -1,0 +1,6 @@
+{
+  "name": "CsakEgy – ADHD Fókusz és Teendőkezelő",
+  "description": "Szemkímélő, mobilra optimalizált magyar ADHD-támogató alkalmazás agyleeresztővel, AI feladat-darabolóval, fókusz móddal és döntéskönnyítő pörgettyűvel.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
